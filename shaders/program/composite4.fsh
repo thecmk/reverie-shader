@@ -112,7 +112,13 @@ void main() {
 
             // Quite terrible transmittance approx
             const float MtoRratio = (0.659 + 1.156) / 0.939; // For len = 500m
-            vec3 OpticalDepth = BETA_M_E * MtoRratio + BETA_R_E / MtoRratio;
+
+            float DaytimeFactor = worldTime > 12000 ? smoothstep(20000, 24000, worldTime) : 1 - smoothstep(0, 2000, worldTime);
+            DaytimeFactor = max(DaytimeFactor, 0.33);
+            float Height = height_falloff((Pos.PlayerN.y + 1.) * 50, 130);
+            float GroundFog = 0.125 * DaytimeFactor * 2500 * Height / VL_OVERWORLD_STRENGTH * 0.25;
+
+            vec3 OpticalDepth = (MtoRratio + GroundFog) * BETA_M_E + BETA_R_E / MtoRratio;
             vec3 T = exp(log(TemporalVl.a) / dot(OpticalDepth, vec3(0.33333)) * OpticalDepth);
             Color.rgb = blend_vl(Color.rgb, mat2x3(TemporalVl.rgb, T));
 
