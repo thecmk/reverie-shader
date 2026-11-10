@@ -22,21 +22,43 @@ float cloud_shadows(vec3 WorldPos) {
     return 1 - CloudCoverage;
 }
 
-vec3 get_shadow_transparent(vec3 SampleCoords, vec3 ShadowPosUndistorted, out float IsWater) {
-    float Depth1 = texture(shadowtex1HW, SampleCoords).x;
-    IsWater = 0;
-    if (Depth1 < 0.001) {
-        return vec3(Depth1);
-    }
-    float Depth = texture(shadowtex0HW, SampleCoords).x;
-    if (Depth < 1) {
-        vec4 ShadowCol = texture(shadowcolor0, SampleCoords.xy);
+vec3 sample_shadow(vec3 SampleCoords, out float IsWater, const bool DoColoredShadows) {
+    if(DoColoredShadows) {
+        float Depth1 = texture(shadowtex1HW, SampleCoords).x;
+        IsWater = 0;
+        if (Depth1 < 0.001) {
+            return vec3(Depth1);
+        }
+        float Depth = texture(shadowtex0HW, SampleCoords).x;
+        if (Depth < 1) {
+            vec4 ShadowCol = texture(shadowcolor0, SampleCoords.xy);
 
-        ShadowCol.rgb = mix(vec3(1), ShadowCol.rgb, ShadowCol.a * (1 - Depth));
-        IsWater = texture(shadowcolor2, SampleCoords.xy).r * step(Depth, 0.0001);
-        return ShadowCol.rgb * Depth1;
+            ShadowCol.rgb = mix(vec3(1), ShadowCol.rgb, ShadowCol.a * (1 - Depth));
+            IsWater = texture(shadowcolor2, SampleCoords.xy).r * step(Depth, 0.0001);
+            return ShadowCol.rgb * Depth1;
+        }
+        return vec3(Depth1);
+    } else {
+        return vec3(texture(shadowtex0HW, SampleCoords).x);
     }
-    return vec3(Depth1);
+}
+
+vec3 sample_shadow_nohw(vec3 SampleCoords, const bool DoColoredShadows) {
+    if(DoColoredShadows) {
+        float Depth1 = texture(shadowtex1, SampleCoords.xy).x - SampleCoords.z;
+        if (Depth1 < 0.0001) {
+            return vec3(Depth1);
+        }
+        float Depth = texture(shadowtex0, SampleCoords.xy).x - SampleCoords.z;
+        if (Depth < 0.0001) {
+            vec4 ShadowCol = texture(shadowcolor0, SampleCoords.xy);
+
+            return mix(vec3(1), ShadowCol.rgb, ShadowCol.a);
+        }
+        return vec3(1);
+    } else {
+        return vec3(texture(shadowtex0, SampleCoords.xy).x - SampleCoords.z);
+    }
 }
 
 vec3 pcf(float PenumbraSize, mat2 RotationOffset, vec3 ShadowPosUndistorted, out float IsWater) {
@@ -53,7 +75,7 @@ vec3 pcf(float PenumbraSize, mat2 RotationOffset, vec3 ShadowPosUndistorted, out
 
         ShadowPosD = ShadowPosD * 0.5 + 0.5; //convert from shadow ndc space to shadow screen space.
         float _IsWaterLocal;
-        ShadowColorFinal += get_shadow_transparent(ShadowPosD, ShadowPosUndistorted, _IsWaterLocal);
+        ShadowColorFinal += sample_shadow(ShadowPosD, _IsWaterLocal, COLORED_SHADOWS);
         IsWater += _IsWaterLocal;
     }
     IsWater /= SAMPLE_COUNT;
@@ -88,16 +110,17 @@ float pcss(vec3 ShadowPosUndistorted, mat2 RotationOffset, bool DoSSS, out float
 }
 
 // Used in vl
-float get_shadow_unfiltered(vec3 PlayerPos, vec3 ShadowPos) {
+vec3 get_shadow_unfiltered(vec3 PlayerPos, vec3 ShadowPos, const bool DoColoredShadows) {
     #if (defined DIMENSION_NETHER) || (defined DIMENSION_GENERIC)
-    return 0.0;
+        return vec3(0.0);
     #endif
 
     float Fade = shadow_fade(PlayerPos, shadowDistanceDH);
-    if(Fade > 0.99) return eyeBrightnessSmooth.y / 240.0;
+    if(Fade > 0.99) return vec3(eyeBrightnessSmooth.y / 240.0);
 
-    float ShadowFinal = step(1e-4, texture(shadowtex1, ShadowPos.xy).x - ShadowPos.z);
-    ShadowFinal = mix(ShadowFinal, eyeBrightnessSmooth.y / 240.0, Fade);
+    vec3 ShadowFinal = sample_shadow_nohw(ShadowPos, DoColoredShadows);
+    ShadowFinal = clamp(apply_saturation(ShadowFinal, 10.0), 0, 1);
+    ShadowFinal = mix(ShadowFinal, vec3(eyeBrightnessSmooth.y / 240.0), Fade);
     return ShadowFinal;
 }
 
@@ -111,7 +134,7 @@ float get_shadow_unfiltered(vec3 PlayerPos, vec3 FlatNormal, float Skylight) {
     vec3 ShadowPos = distort(ShadowPosUndistorted);
     ShadowPos = ShadowPos * 0.5 + 0.5;
 
-    return get_shadow_unfiltered(PlayerPos, ShadowPos) * cloud_shadows(PlayerPos + cameraPosition);
+    return get_shadow_unfiltered(PlayerPos, ShadowPos, false).r * cloud_shadows(PlayerPos + cameraPosition);
 }
 
 float get_shadow_screenspace(vec3 ViewPos, bool IsDH, vec3 FlatNormal, float Dither) {
@@ -194,7 +217,7 @@ vec3 get_shadow(vec3 PlayerPos, vec3 ViewPos, bool IsDH, vec3 FlatNormal, float 
     #else
         vec3 ShadowPos = distort(ShadowPosUndistorted);
         ShadowPos = ShadowPos * 0.5 + 0.5;
-        ShadowTransparent = get_shadow_transparent(ShadowPos, ShadowPosUndistorted, _IsWater);
+        ShadowTransparent = sample_shadow(ShadowPos, _IsWater, COLORED_SHADOWS);
     #endif
 
     if(_IsWater > 0.001) {

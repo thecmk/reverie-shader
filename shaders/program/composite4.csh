@@ -71,12 +71,12 @@ mat2x3 aerial_prespective(vec3 EndPos, vec3 PlayerPosN, const int STEP_COUNT, ve
         vec3 ShadowNDCPosC = player_shadow(PlayerPosC);
         vec3 ShadowPosC = distort(ShadowNDCPosC);
         ShadowPosC = ShadowPosC * 0.5 + 0.5;
-        float Shadowing = ShadowFallback;
-        if(Shadowing > 0.01) 
-            Shadowing *= get_shadow_unfiltered(PlayerPosC, ShadowPosC);
+        vec3 Shadowing = vec3(ShadowFallback);
+        if(Shadowing.g > 0.01) 
+            Shadowing *= get_shadow_unfiltered(PlayerPosC, ShadowPosC, COLORED_VL);
 
         #ifdef CLOUDS
-            if(Shadowing > 0.01) {
+            if(Shadowing.g > 0.01) {
                 float _DistToCloud;
                 float CloudShadow = get_clouds(vec3(1000), PLAYER_LIGHT_VEC, 4, WorldPosC, false, vec2(0), 1, _DistToCloud).a;
                 CloudShadow = mix(1-exp2(1-cloudCoverageVl), CloudShadow, linstep(0.2, 0.25, sin(sunAngle * TAU))); // No shadows in the morning because it looks weird

@@ -77,12 +77,14 @@ option.ENTITY_SHADOWS.comment=Whether entities should cast shadows. Can cause a 
 option.BLOCK_ENTITY_SHADOWS=Block Entity Shadows
 option.BLOCK_ENTITY_SHADOWS.comment=Whether block entities (chests, hoppers, etc.) should cast shadows. Can cause a lot of lag in large bases.
 option.entityShadowDistanceMul=Entity Distance Multiplier
+option.COLORED_SHADOWS=Colored Shadows
 
 option.VL_OVERWORLD_MODE=Overworld Fog
 option.VL_OVERWORLD_STRENGTH=Overworld Fog Strength
 option.VL_WATER_MODE=Water Fog
 option.VL_SAMPLES=Fog Quality
-
+option.COLORED_VL=Colored Fog
+option.COLORED_VL.comment=Tints the color of 'Raytraced' fog if there's stained glass in the way. This effect is hardly noticable in regular gameplay and is intended for screenshots or specific scenarios.
 option.PUDDLES=Water Puddles
 option.PUDDLES.comment=Adds water puddles when it's raining
 option.PUDDLE_COVERAGE=Puddle Coverage
@@ -203,6 +205,11 @@ value.VL_WATER_MODE.1=Raytraced
 value.AO_MODE.0=Off
 value.AO_MODE.1=SSAO
 value.AO_MODE.2=GTAO
+
+value.COLORED_VL.false=Off
+value.COLORED_VL.true=On
+value.COLORED_SHADOWS.false=Off
+value.COLORED_SHADOWS.true=On
 
 value.ENTITY_SHADOWS.0=Off
 value.ENTITY_SHADOWS.1=On

@@ -58,7 +58,7 @@ mat2x3 nether_fog(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, vec3 ScreenPos, f
         vec3 ShadowNDCPosC = player_shadow(PlayerPosC);
         vec3 ShadowPosC = distort(ShadowNDCPosC);
         ShadowPosC = ShadowPosC * 0.5 + 0.5;
-        float ShadowFactor = get_shadow_unfiltered(PlayerPosC, ShadowPosC);
+        vec3 ShadowFactor = get_shadow_unfiltered(PlayerPosC, ShadowPosC, COLORED_VL);
         vec3 ScatteringSample = AmbientColor * Transmittance;
         float DistanceTraveled = exp(-0.02 * max(0, WorldPosC.y));
 
@@ -172,7 +172,7 @@ mat2x3 do_water_vl(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, float Dither, ve
             vec3 ShadowNDCPosC = player_shadow(PlayerPosC);
             vec3 ShadowPosC = distort(ShadowNDCPosC);
             ShadowPosC = ShadowPosC * 0.5 + 0.5;
-            float ShadowFactor = get_shadow_unfiltered(PlayerPosC, ShadowPosC) * CloudShadow;
+            float ShadowFactor = get_shadow_unfiltered(PlayerPosC, ShadowPosC, false).r * CloudShadow;
 
             if (ShadowFactor > 0.01) { // Is in sun
                 if(isEyeInWater == 1)
