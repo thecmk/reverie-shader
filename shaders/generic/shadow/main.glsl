@@ -57,7 +57,8 @@ vec3 sample_shadow_nohw(vec3 SampleCoords, const bool DoColoredShadows) {
         }
         return vec3(1);
     } else {
-        return vec3(texture(shadowtex0, SampleCoords.xy).x - SampleCoords.z);
+        // Note: This skips translucents totally
+        return vec3(texture(shadowtex1, SampleCoords.xy).x - SampleCoords.z > 0.0001);
     }
 }
 
