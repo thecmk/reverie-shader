@@ -186,7 +186,9 @@ void main() {
         }
 
         // Reflections on the material closest to the camera
-        Color.rgb += all_reflections(Mat, Pos, Dither, IsDH);
+        if(Mat.Id != MATERIAL_WATER) {
+            Color.rgb += all_reflections(Mat, Pos, Dither, IsDH);
+        }
 
         // Enchant glint
         vec4 ArmorGlintData = texture(colortex10, texcoord);

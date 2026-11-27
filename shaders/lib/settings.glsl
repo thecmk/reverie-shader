@@ -170,7 +170,7 @@ const float sunPathRotation = -135;
 const float sunPathRotation = -35; // [-40 -35 -30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30 35 40]
 #endif
 
-#define VOLUMETRICS_RES 0.25 // [0.125 0.25 0.33333 0.5 0.66666 1.0]
+#define VOLUMETRICS_RES 0.25 // [0.25 0.33333 0.5 1.0]
 #define SSR_STEPS 24 // [8 12 16 20 24 28 32]
 // #define REFLECTION_CAPTURE
 

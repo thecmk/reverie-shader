@@ -267,13 +267,30 @@ vec2 vogel_sample(float i, float SampleCount) {
 }
 
 int bayer_index(int x) {
-    const int bayerMatrixAsVec[16] = int[16](
-        0,  8,  2, 10,
-        12, 4, 14, 6,
-        3, 11, 1, 9,
-        15, 7, 13, 5
-    );
-    return bayerMatrixAsVec[x];
+    const int VOLUMETRICS_RES_INV = int(1 / VOLUMETRICS_RES);
+    if(VOLUMETRICS_RES_INV == 1) return 0;
+    else if(VOLUMETRICS_RES_INV == 2) {
+        const int bayerMatrixAsVec[4] = int[4](
+            0, 2,
+            3, 1
+        );
+        return bayerMatrixAsVec[x];
+    } else if(VOLUMETRICS_RES_INV == 3) {
+        const int bayerMatrixAsVec[9] = int[9](
+            0, 7, 3,
+            6, 2, 5,
+            4, 1, 8
+        );
+        return bayerMatrixAsVec[x];
+    } else if(VOLUMETRICS_RES_INV == 4) {
+        const int bayerMatrixAsVec[16] = int[16](
+            0,  8,  2, 10,
+            12, 4, 14, 6,
+            3, 11, 1, 9,
+            15, 7, 13, 5
+        );
+        return bayerMatrixAsVec[x];
+    }
 }
 
 float quantize_16bit(float X) {

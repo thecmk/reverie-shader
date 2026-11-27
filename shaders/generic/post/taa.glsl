@@ -38,6 +38,12 @@ vec3 get_closest_depth(ivec2 FragCoord, vec2 Texcoord, out bool IsDH) {
     return vec3(MinDepth);
 }
 
+float offcenter_rejection(vec2 PrevCoord, float Factor) {
+    // Jessie's offcenter rejection (reduce ghosting)
+    vec2 pixelOffset = 1.0 - abs(2.0 * fract(PrevCoord * resolution) - 1.0);
+    return sqrt(pixelOffset.x * pixelOffset.y) * Factor + (1 - Factor);
+}
+
 vec3 TAA(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
     bool IsDH;
     vec3 ClosestSample = get_closest_depth(FragCoord, Texcoord, IsDH);
@@ -62,10 +68,7 @@ vec3 TAA(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
     float blendFactor = 0.9;
     #endif
 
-    // Jessie's offcenter rejection (reduce ghosting)
-    vec2 pixelOffset = 1.0 - abs(2.0 * fract(PrevCoord * resolution) - 1.0);
-    float OffcenterRejection = sqrt(pixelOffset.x * pixelOffset.y) * 0.15 + 0.85;
-    blendFactor *= OffcenterRejection;
+    blendFactor *= offcenter_rejection(PrevCoord, 0.15);
 
     #if AA_MODE == 2
     // Flicker reduction
@@ -79,8 +82,7 @@ vec3 TAA(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
 // Temporal component for SMAA T2x
 vec3 T2x(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
     bool IsDH;
-    float Depth = get_depth_solid(Texcoord, IsDH);
-    // if(Depth < 0.56) return Color;
+    float Depth = get_depth(Texcoord, IsDH);
     vec2 PrevCoord = toPrevScreenPos(Texcoord, Depth, IsDH, false).xy;
 
     if (clamp(PrevCoord, 0, 1) != PrevCoord)
@@ -94,15 +96,19 @@ vec3 T2x(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
         
     if (PrevColor == vec3(0)) return Color;
 
-    float DepthPrev = texture(colortex8, PrevCoord).r;
-    bool IsDH2 = false;
-    #ifdef DISTANT_HORIZONS
-        IsDH2 = DepthPrev < 0;
-        DepthPrev = abs(DepthPrev);
-    #endif
+    float DepthDiff = 1;
+    float velocity = len2((Texcoord - PrevCoord.xy) * resolution);
+    if(velocity > 0.25 || Depth >= 1) {
+        float DepthPrev = texture(colortex8, PrevCoord).r;
+        bool IsDH2 = false;
+        #ifdef DISTANT_HORIZONS
+            IsDH2 = DepthPrev < 0;
+            DepthPrev = abs(DepthPrev);
+        #endif
+        DepthDiff = max(0, 1 - abs(l_depth(DepthPrev, IsDH2) - l_depth(Depth, IsDH)));
+    }
 
-    vec2 velocity = (Texcoord - PrevCoord.xy) * resolution;
-    float blendFactor = 0.5 * max(0, 1 - abs(l_depth(DepthPrev, IsDH2) - l_depth(quantize_15bit(Depth), IsDH))) * exp(-len2(velocity));
+    float blendFactor = 0.5 * DepthDiff * exp(-velocity);
 
     Color = mix(Color, PrevColor, blendFactor);
     return Color;
@@ -118,8 +124,8 @@ vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Pl
     if(DepthToCloud > ScreenPos.z && ScreenPos.z < 1) return vec4(0, 0, 0, 1);
 
     vec2 PrevCoord = toPrevScreenPos(ScreenPos.xy, DepthToCloud, IsDH, false).xy;
-    int index = bayer_index(frameCounter % 16);
-    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(index * VOLUMETRICS_RES, index) % VOLUMETRICS_RES_INV;
+    int Index = bayer_index(frameCounter % 16);
+    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(Index * VOLUMETRICS_RES, Index) % VOLUMETRICS_RES_INV;
 
     // Sample last updated pos when there's no other data available 
     bool WasOffScreen = clamp(PrevCoord + resolutionInv * VOLUMETRICS_RES_INV, 0, 1) != PrevCoord + resolutionInv * VOLUMETRICS_RES_INV;
@@ -145,8 +151,7 @@ vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Pl
     vec4 PrevColor = max(vec4(0), texture_catmullrom_fast_raw(Sampler, PrevCoord));
     vec4 ColorFiltered = texture(image0Sampler, ScreenPos.xy * VOLUMETRICS_RES);
 
-    vec2 pixelOffset = 1.0 - abs(2.0 * fract(PrevCoord * resolution) - 1.0);
-    float OffcenterRejection = sqrt(pixelOffset.x * pixelOffset.y) * 0.2 + 0.8;
+    float OffcenterRejection = offcenter_rejection(PrevCoord, 0.2);
     ColorFiltered.a = 1 - ColorFiltered.a;
     ColorFiltered = max(ColorFiltered, 0);
     return mix(ColorFiltered, PrevColor, OffcenterRejection);   
@@ -211,9 +216,7 @@ vec4 temporal_upscale_vl(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Player
     float DepthQuantized = l_depth(quantize_15bit(ScreenPos.z), IsDH);
     PixelAge *= max(0, 1-abs(l_depth(DepthPrev, IsDH2) - DepthQuantized) * 0.1);
 
-    vec2 pixelOffset = 1.0 - abs(2.0 * fract(PrevCoord * resolution) - 1.0);
-    float OffcenterRejection = sqrt(pixelOffset.x * pixelOffset.y) * 0.25 + 0.75;
-    PixelAge *= OffcenterRejection;
+    PixelAge *= offcenter_rejection(PrevCoord, 0.25);
 
 
     PixelAge += 1;
