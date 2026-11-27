@@ -2,28 +2,34 @@
 
 float sine(vec2 Coords, float Amp, float Speed, vec2 FlowDir) {
     float x = dot(Coords, FlowDir) + (frameTimeCounter * Speed);
-    return Amp * sin(x);
+    return Amp * pow(sin(x), 3);
 }
 
 vec2 sine_d(vec2 Coords, float Amp, float Speed, vec2 FlowDir) {
     float x = dot(Coords, FlowDir) + (frameTimeCounter * Speed);
-    return Amp * FlowDir * cos(x);
+    return Amp * FlowDir * 3 * pow2(sin(x)) * cos(x);
+}
+
+float get_water_height_noise(vec3 WorldPos) {
+    vec2 Coords = rotate(WorldPos.xz, windDirection.x * TAU);
+    float color = texture(WATER_NOISE_BUFFER, (Coords - frameTimeCounter * 0.7 * windDirection) / 8).x * 0.4;
+    Coords.y += sin(Coords.x / 12) * 2;
+    color += texture(WATER_NOISE_BUFFER, (Coords + frameTimeCounter * 1.2 * windDirection) / 24).x * 0.6;
+    return (color - 0.5) * 3;
 }
 
 vec3 detail_noise(vec3 WorldPos) {
-    vec2 Displacement = texture(blueNoiseTexture, WorldPos.xz * 0.0005).xy * 2 - 1;
-    vec2 Coords = rotate(WorldPos.xz * 0.1, windDirection.x * TAU) + Displacement * 0.1 + frameTimeCounter * windDirection.yx * 0.03;
-    vec3 Noise = texture(WATER_NOISE_BUFFER, Coords).xyz;
+    vec2 Coords = rotate(WorldPos.xz * 0.1, windDirection.x * TAU) + frameTimeCounter * windDirection.yx * 0.03;
+    vec3 Noise = texture(cloudNoise, Coords).xyz;
     Noise.yz = Noise.yz * 2 - 1;
-    Noise = sqrt(abs(Noise)) * sign(Noise);
-    return Noise;
+    return Noise * 5;
 }
 
 float get_water_height(vec3 WorldPos) {
     vec2 Coords = WorldPos.xz * 0.33;
     const float WAVE_ITER = 16;
     vec2 FlowDir = windDirection;
-    float Amp = 1, Speed = 0.33, Sum = 0, AmpSum = 0;
+    float Amp = 1, Speed = 0.2, Sum = 0, AmpSum = 0;
     for (int i = 1; i <= WAVE_ITER; i++) {
         vec2 PrevWave = sine_d(Coords, Amp, Speed, FlowDir);
 
@@ -37,15 +43,15 @@ float get_water_height(vec3 WorldPos) {
         Sum += Wave;
         AmpSum += Amp;
     }  
-    Sum += detail_noise(WorldPos).x * 5;
-    return (Sum / AmpSum) * 0.1;
+    Sum += detail_noise(WorldPos).x;
+    return (Sum / AmpSum) * 0.12;
 }
 
 vec2 get_water_height_d(vec3 WorldPos) {
     vec2 Coords = WorldPos.xz * 0.33;
     const float WAVE_ITER = 16;
     vec2 Sum = vec2(0), FlowDir = windDirection;
-    float Amp = 1, Speed = 0.33, AmpSum = 0;
+    float Amp = 1, Speed = 0.2, AmpSum = 0;
     vec2 PrevWave = vec2(0); // Used for domain warping
     for (int i = 1; i <= WAVE_ITER; i++) {
         Coords *= 1 + 2.5 / WAVE_ITER;
@@ -59,8 +65,8 @@ vec2 get_water_height_d(vec3 WorldPos) {
         PrevWave = Wave;
         AmpSum += Amp;
     }
-    Sum += detail_noise(WorldPos).yz * 5;
-    return Sum / AmpSum * 0.1;
+    Sum += detail_noise(WorldPos).yz;
+    return Sum / AmpSum * 0.12;
 }
 
 vec3 change_flow_dir(vec3 Coords, vec3 WorldNormal) {
@@ -85,13 +91,7 @@ vec3 get_water_normal(vec3 Coords, vec3 WorldNormal) {
     return vec3(H.x, H.y, sqrt(1 - (H.x * H.x + H.y * H.y)));
 }
 
-float get_water_height_noise(vec3 WorldPos) {
-    vec2 Coords = rotate(WorldPos.xz, windDirection.x * TAU);
-    float color = texture(WATER_NOISE_BUFFER, (Coords - frameTimeCounter * 0.7 * windDirection) / 8).x * 0.4;
-    Coords.y += sin(Coords.x / 12) * 2;
-    color += texture(WATER_NOISE_BUFFER, (Coords + frameTimeCounter * 1.2 * windDirection) / 24).x * 0.6;
-    return (color - 0.5) * 3;
-}
+
 
 float get_water_caustics(vec3 PlayerPos) {
     vec3 WorldPos = PlayerPos + cameraPosition;
