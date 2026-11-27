@@ -1,4 +1,4 @@
-const float DENSITY = 3.5;
+const float DENSITY = 2.0;
 
 const float CLOUD_EXTINCTION = 0.5;
 const float CLOUD_SCATTERING = CLOUD_EXTINCTION;
@@ -36,15 +36,21 @@ struct LightData {
     bool MarchToSun, MarchToMoon;
 };
 
-float get_optical_depth_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither, int SampleCount) {
+float get_optical_depth_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither, bool CheapTrace, int SampleCount) {
     float OpticalDepth = 0;
     vec3 EndPosL;
     intersect_with_cloud_plane_light(WorldPosC, EndPosL, LightPosN);
     float StepSizeL = min(32, length(EndPosL) / SampleCount);
     vec3 StepL = LightPosN * StepSizeL;
-    vec3 WorldPosCL = WorldPosC + StepL * Dither;
+    vec3 WorldPosCL = WorldPosC + StepL * 0.5;
     for (int i = 1; i <= SampleCount; i++) {
-        float DensityL = noise_clouds(WorldPosCL) * DENSITY;
+        float DensityL = 0;
+        if(CheapTrace) {
+            DensityL = max(0, noise_clouds_base(WorldPosCL) - 0.06);
+        } else {
+            DensityL = noise_clouds(WorldPosCL);
+        }
+        DensityL *= DENSITY;
         OpticalDepth += DensityL;
 
         WorldPosCL += StepL;
@@ -54,8 +60,8 @@ float get_optical_depth_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither,
     return OpticalDepth * StepSizeL * CLOUD_EXTINCTION;
 }
 
-float march_to_light_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither, float[MULTIPLE_SCATTERING_ORDERS] MiePhase) {
-    float OpticalDepth = get_optical_depth_volumetric(LightPosN, WorldPosC, Dither, 4);
+float march_to_light_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither, float[MULTIPLE_SCATTERING_ORDERS] MiePhase, bool CheapTrace) {
+    float OpticalDepth = get_optical_depth_volumetric(LightPosN, WorldPosC, Dither, CheapTrace, 6);
     float L = 0;
     float a = 1;
     float b = 1;
@@ -91,14 +97,33 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
     float TotalTransmittance = 1;
     vec3 TotalScattering = vec3(0);
 
-    vec3 PlayerPosC = StartPos + Dither.x * Step;
+    int totalSteps = 0;
 
-    for (int i = 1; i <= StepCount; i++) {
+    int MissCount = 0;
+    int StepInterval = 4; // Use a cheap trace when we hit nothing, then switch to a more expensive trace after we hit something.
+    for (int i = 0; i < StepCount; i += StepInterval, totalSteps++) {
+        vec3 PlayerPosC = StartPos + (Dither.x + i) * Step;
         vec3 WorldPosC = PlayerPosC + CameraPos;
 
-        float Density = noise_clouds(WorldPosC);
-        if (Density <= 1e-3) {
-            PlayerPosC += Step;
+        float Density = 0;
+        if(MissCount >= 1) {
+            Density = max(0, noise_clouds_base(WorldPosC) - 0.01);
+        } else {
+            Density = noise_clouds(WorldPosC);
+        }
+        if (Density <= 1e-4) {
+            MissCount++;
+            if(MissCount > 1) {
+                StepInterval = 4;
+            }
+            continue;
+        }
+
+        // Switch to expensive trace after we hit something
+        if(MissCount > 0) {
+            i -= StepInterval;
+            StepInterval = 1;
+            MissCount = 0;
             continue;
         }
 
@@ -111,11 +136,12 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
         float AmbientFactor = 0.3 + 0.7 * linstep(CLOUD_LOWER_PLANE, CLOUD_UPPER_PLANE, WorldPosC.y);
         vec3 Scattering = dataBuf.AmbientColor * ISOTROPIC_PHASE * 10 * AmbientFactor;
 
+        bool DoCheapLightTrace = TotalTransmittance < 0.3;    
         if (Ld.MarchToSun) {
-            Scattering += dataBuf.SunColorVlClouds * march_to_light_volumetric(SunDir, WorldPosC, Dither.y, Ld.MiePhaseSun);
+            Scattering += dataBuf.SunColorVlClouds * march_to_light_volumetric(SunDir, WorldPosC, Dither.y, Ld.MiePhaseSun, DoCheapLightTrace);
         }
         if (Ld.MarchToMoon) {
-            Scattering += dataBuf.MoonColorVlClouds * march_to_light_volumetric(-SunDir, WorldPosC, Dither.y, Ld.MiePhaseMoon);
+            Scattering += dataBuf.MoonColorVlClouds * march_to_light_volumetric(-SunDir, WorldPosC, Dither.y, Ld.MiePhaseMoon, DoCheapLightTrace);
         }
 
         if(lightningBoltPosition.w > 0) {
@@ -129,9 +155,11 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
         TotalTransmittance *= Transmittance;
 
         if(TotalTransmittance <= 1e-3) break;
-
-        PlayerPosC += Step;
     }
+
+    // if(totalSteps > 32) {
+    //     return vec4(100, 0, 0, 1);
+    // }
 
     vec4 Final = vec4(TotalScattering, TotalTransmittance);
     return Final;

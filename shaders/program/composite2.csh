@@ -16,7 +16,8 @@ layout(local_size_x = 16, local_size_y = 16) in;
 void main() {
     const int VOLUMETRICS_RES_INV = int(1 / VOLUMETRICS_RES);
 
-    vec2 FragPos = gl_GlobalInvocationID.xy * VOLUMETRICS_RES_INV + ivec2(frameCounter * VOLUMETRICS_RES, frameCounter) % VOLUMETRICS_RES_INV;
+    int index = bayer_index(frameCounter % 16);
+    vec2 FragPos = gl_GlobalInvocationID.xy * VOLUMETRICS_RES_INV + ivec2(index * VOLUMETRICS_RES, index) % VOLUMETRICS_RES_INV;
     vec2 texcoord = (FragPos + 0.5) * resolutionInv;
     bool IsDH;
     float Depth = max_depth_4x4(texcoord, IsDH);
@@ -24,7 +25,7 @@ void main() {
         Positions Pos = get_positions(texcoord, Depth, IsDH, true);
 
         float _DepthCloud = 1e8;
-        vec4 CloudData = get_clouds(Pos.Player, Pos.PlayerN, 32, cameraPosition, true, FragPos, Depth, _DepthCloud);
+        vec4 CloudData = get_clouds(Pos.Player, Pos.PlayerN, 64, cameraPosition, true, FragPos, Depth, _DepthCloud);
 
         if(_DepthCloud < 1e8) {
             _DepthCloud = _DepthCloud / farLod / 4;

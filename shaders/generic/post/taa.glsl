@@ -118,7 +118,8 @@ vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Pl
     if(DepthToCloud > ScreenPos.z && ScreenPos.z < 1) return vec4(0, 0, 0, 1);
 
     vec2 PrevCoord = toPrevScreenPos(ScreenPos.xy, DepthToCloud, IsDH, false).xy;
-    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(frameCounter * VOLUMETRICS_RES, frameCounter) % VOLUMETRICS_RES_INV;
+    int index = bayer_index(frameCounter % 16);
+    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(index * VOLUMETRICS_RES, index) % VOLUMETRICS_RES_INV;
 
     // Sample last updated pos when there's no other data available 
     bool WasOffScreen = clamp(PrevCoord + resolutionInv * VOLUMETRICS_RES_INV, 0, 1) != PrevCoord + resolutionInv * VOLUMETRICS_RES_INV;
@@ -131,26 +132,24 @@ vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Pl
         Color = max(Color, 0);
         return Color;
     }
-    
+
     // Only update when there's new samples
     bool IsSampleNotCurrent = any(notEqual(FragCoord, LastUpdatePos));
+    if(!IsSampleNotCurrent) {
+        vec4 Color = texelFetch(image0Sampler, ivec2(gl_FragCoord.xy * VOLUMETRICS_RES), 0);
+        Color.a = 1 - Color.a;
+        Color = max(Color, 0);
+        return Color;
+    }
 
-    vec4 PrevColor = texture_bicubic(Sampler, PrevCoord);
-    vec4 Color = texelFetch(image0Sampler, ivec2(gl_FragCoord.xy * VOLUMETRICS_RES), 0);
-    // Transmittance should default to 1
-    Color.a = 1 - Color.a;
-    Color = max(Color, 0);
-
-    float blendFactor = float(IsSampleNotCurrent);
-
-    float Variance = exp(-10 * abs(PrevColor.a - Color.a));
-    blendFactor = mix(1 - step(0.01, fract(rainStrength + thunderStrength)) * 0.1, blendFactor, Variance);
+    vec4 PrevColor = max(vec4(0), texture_catmullrom_fast_raw(Sampler, PrevCoord));
+    vec4 ColorFiltered = texture(image0Sampler, ScreenPos.xy * VOLUMETRICS_RES);
 
     vec2 pixelOffset = 1.0 - abs(2.0 * fract(PrevCoord * resolution) - 1.0);
-    float OffcenterRejection = sqrt(pixelOffset.x * pixelOffset.y) * 0.15 + 0.85;
-    blendFactor *= OffcenterRejection;
-    
-    return mix(Color, PrevColor, blendFactor);
+    float OffcenterRejection = sqrt(pixelOffset.x * pixelOffset.y) * 0.2 + 0.8;
+    ColorFiltered.a = 1 - ColorFiltered.a;
+    ColorFiltered = max(ColorFiltered, 0);
+    return mix(ColorFiltered, PrevColor, OffcenterRejection);   
 }
 
 vec4 temporal_upscale_vl(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 PlayerPos, out vec4 PixelAgeBuf) {

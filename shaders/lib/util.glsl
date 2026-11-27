@@ -266,6 +266,16 @@ vec2 vogel_sample(float i, float SampleCount) {
     return r * vec2(cos(t), sin(t));
 }
 
+int bayer_index(int x) {
+    const int bayerMatrixAsVec[16] = int[16](
+        0,  8,  2, 10,
+        12, 4, 14, 6,
+        3, 11, 1, 9,
+        15, 7, 13, 5
+    );
+    return bayerMatrixAsVec[x];
+}
+
 float quantize_16bit(float X) {
     return floor(X * 65535.0 + 0.5) / 65535.0;
 }
