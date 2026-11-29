@@ -85,9 +85,6 @@ vec3 get_sky_overworld(vec3 ViewPosN, const bool DrawSun, float PlayerPosY) {
     float VangUp = acosf(dot(gbufferModelView[1].xyz, ViewPosN)) - PI / 2;
     float v = 0.5 + 0.5 * sign(-VangUp) * sqrt(abs(-VangUp) / (PI / 2));
 
-    float FakeSkyGround = SmoothMax(v, 0.53, 0.01);
-    v = mix(FakeSkyGround, v, clamp(cameraPosition.y / 1000 - 1, 0, 1));
-
     float u = dot(sunPosN, ViewPosN) * 0.5 + 0.5;
 
     vec3 SkyColor = texture_rgbm(atm_imageSampler, coords_skyview(vec2(u, v))).rgb;

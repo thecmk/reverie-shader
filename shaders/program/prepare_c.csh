@@ -25,6 +25,6 @@ void main() {
     float LdotU = min(1, view_player(sunPosN, false).y);
     vec3 SunDir = vec3(sqrt(1 - pow2(LdotU)), LdotU, 0);
 
-    vec3 Scattering = calc_atm_scatt(Origin, Dir, SunDir, 32, false, true).L;
+    vec3 Scattering = calc_atm_scatt(Origin, Dir, SunDir, 32, false, true, true, true).L;
     imageStore(atm_image, coords_skyview(ivec2(FragCoord)), RGBMEncode(Scattering));
 }

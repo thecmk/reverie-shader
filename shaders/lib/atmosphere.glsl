@@ -63,8 +63,10 @@ float density_ozone(float h) {
 }
 
 vec3 all_densities(float h) {
+    float Boost = h < 0 ? 1 - h / 10000 * 10 : 1;
+    h = max(h, 0);
     return vec3(
-        density_exp(h, Hr),
+        density_exp(h, Hr) * Boost,
         density_exp(h, Hm),
         density_ozone(h)
     );
@@ -127,9 +129,7 @@ struct ScatteringResult {
 };
 
 vec3 calc_scatt_towards_sun(vec3 P, vec3 LightDir, float Len, vec2 Phase, vec3 RayScattering, vec3 MieScattering) {
-    // if(LightDir.y < -0.1) return vec3(0);
-
-    // // Earth's shadow
+    // Earth's shadow
     float _t0s, _t1s;
     bool Hit = raySphereIntersect(P, LightDir, EarthRad, _t0s, _t1s);
     if(_t0s > 0 && Hit) return vec3(0);
@@ -138,14 +138,14 @@ vec3 calc_scatt_towards_sun(vec3 P, vec3 LightDir, float Len, vec2 Phase, vec3 R
     return (RayScattering * Phase.x + MieScattering * Phase.y) * Pa_PcSun;
 }
 
-ScatteringResult calc_atm_scatt(vec3 Origin, vec3 Dir, vec3 SunDir, const int STEP_COUNT, const bool USE_ISOTROPIC_PHASE, const bool USE_MULTI_SCATT) {
+ScatteringResult calc_atm_scatt(vec3 Origin, vec3 Dir, vec3 SunDir, const int STEP_COUNT, const bool USE_ISOTROPIC_PHASE, const bool USE_MULTI_SCATT, const bool FAKE_SKY_GROUND, const bool GROUND_BOUNCE) {
     // Calculate intersections
     float _t0, _t1, t0, t1, tmin = 0, tmax = 1e9;
-    bool Hit = raySphereIntersect(Origin, Dir, EarthRad, _t0, _t1); 
-    if(Hit && _t1 > 0) tmax = max(0, _t0);
+    bool HitGround = raySphereIntersect(Origin, Dir, FAKE_SKY_GROUND ? EarthRad - 10000 : EarthRad, _t0, _t1); 
+    if(HitGround && _t1 > 0) tmax = _t0;
 
-    Hit = raySphereIntersect(Origin, Dir, AtmRad, t0, t1);
-    if(!Hit || t1 <= 0) {
+    bool HitAtm = raySphereIntersect(Origin, Dir, AtmRad, t0, t1);
+    if(!HitAtm || t1 <= 0) {
         ScatteringResult result;
         result.Transmittance = vec3(1);
         result.MultiScatt = vec3(0);
@@ -204,6 +204,21 @@ ScatteringResult calc_atm_scatt(vec3 Origin, vec3 Dir, vec3 SunDir, const int ST
 
         Throughput *= TransmittanceSample;
         tCurrent += Step;
+    }
+
+    // Light bounced from the ground
+    if(GROUND_BOUNCE) {
+        if(HitGround && tmax == _t0) {
+            vec3 P = Origin + _t0 * Dir;
+            float Len = length(P) - EarthRad;
+
+            vec3 ScatteringSample = vec3(0);
+            ScatteringSample += max(0, SunDir.y) * max(vec3(0), dataBuf.SunColor);
+            ScatteringSample += max(0, -SunDir.y) * max(vec3(0), dataBuf.MoonColor);
+
+            const vec3 GROUND_ALBEDO = srgb_rec2020(vec3(0.3, 0.4, 0.5));
+            result.L += Throughput * ScatteringSample * GROUND_ALBEDO / PI;
+        }
     }
 
     result.Transmittance = Throughput;

@@ -61,7 +61,7 @@ float get_optical_depth_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither,
 }
 
 float march_to_light_volumetric(vec3 LightPosN, vec3 WorldPosC, float Dither, float[MULTIPLE_SCATTERING_ORDERS] MiePhase, bool CheapTrace) {
-    float OpticalDepth = get_optical_depth_volumetric(LightPosN, WorldPosC, Dither, CheapTrace, 6);
+    float OpticalDepth = get_optical_depth_volumetric(LightPosN, WorldPosC, Dither, CheapTrace, 4);
     float L = 0;
     float a = 1;
     float b = 1;

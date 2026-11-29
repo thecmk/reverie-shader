@@ -34,7 +34,7 @@ void gather(float i) {
     
     vec3 Dir = fibonacciSphereSample(i, pow2(STEP_COUNT));
     
-    ScatteringResult result = calc_atm_scatt(Origin, Dir, view_player(sunPosN, false), 16, false, true);
+    ScatteringResult result = calc_atm_scatt(Origin, Dir, view_player(sunPosN, false), 16, false, true, false, false);
     set_L(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), result.L);
 }
 
