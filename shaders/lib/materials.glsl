@@ -17,7 +17,7 @@ float hardcoded_smoothness(float Material) {
     int Mat = int(Material);
     switch (Mat) {
         case 4:
-        return 0.93;
+        return 0.92;
     }
     return 0;
 }

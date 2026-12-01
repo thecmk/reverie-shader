@@ -2,7 +2,7 @@
 
 float sine(vec2 Coords, float Amp, float Speed, vec2 FlowDir) {
     float x = dot(Coords, FlowDir) + (frameTimeCounter * Speed);
-    return Amp * pow(sin(x), 3);
+    return Amp * pow3(sin(x));
 }
 
 vec2 sine_d(vec2 Coords, float Amp, float Speed, vec2 FlowDir) {
@@ -90,8 +90,6 @@ vec3 get_water_normal(vec3 Coords, vec3 WorldNormal) {
 
     return vec3(H.x, H.y, sqrt(1 - (H.x * H.x + H.y * H.y)));
 }
-
-
 
 float get_water_caustics(vec3 PlayerPos) {
     vec3 WorldPos = PlayerPos + cameraPosition;

@@ -61,6 +61,9 @@ float pow4(float x) {
 float pow1_5(float x) {
     return x * sqrt(x);
 }
+float pow3(float x) {
+    return x * pow2(x);
+}
 vec2 pow2(vec2 x) {
     return x * x;
 }
@@ -69,6 +72,9 @@ vec2 pow4(vec2 x) {
 }
 vec2 pow1_5(vec2 x) {
     return x * sqrt(x);
+}
+vec2 pow3(vec2 x) {
+    return x * pow2(x);
 }
 vec3 pow2(vec3 x) {
     return x * x;
@@ -79,6 +85,9 @@ vec3 pow4(vec3 x) {
 vec3 pow1_5(vec3 x) {
     return x * sqrt(x);
 }
+vec3 pow3(vec3 x) {
+    return x * pow2(x);
+}
 vec4 pow2(vec4 x) {
     return x * x;
 }
@@ -87,6 +96,9 @@ vec4 pow4(vec4 x) {
 }
 vec4 pow1_5(vec4 x) {
     return x * sqrt(x);
+}
+vec4 pow3(vec4 x) {
+    return x * pow2(x);
 }
 
 float pow1_5_f(float x) {
