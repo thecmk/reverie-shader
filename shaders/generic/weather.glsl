@@ -2,10 +2,10 @@ vec4 get_seasons_color(vec4 glcolor) {
     if(glcolor.rgb != vec3(1)) {
             glcolor.rgb = rgb_to_hsv(glcolor.rgb);
 
-            const vec3 Spring = vec3(SPRING_HUE, SPRING_SAT, SPRING_VAL);
-            const vec3 Summer = vec3(SUMMER_HUE, SUMMER_SAT, SUMMER_VAL);
-            const vec3 Autumn = vec3(AUTUMN_HUE, AUTUMN_SAT, AUTUMN_VAL);
-            const vec3 Winter = vec3(WINTER_HUE, WINTER_SAT, WINTER_VAL);
+            const_not_rt vec3 Spring = vec3(SPRING_HUE, SPRING_SAT, SPRING_VAL);
+            const_not_rt vec3 Summer = vec3(SUMMER_HUE, SUMMER_SAT, SUMMER_VAL);
+            const_not_rt vec3 Autumn = vec3(AUTUMN_HUE, AUTUMN_SAT, AUTUMN_VAL);
+            const_not_rt vec3 Winter = vec3(WINTER_HUE, WINTER_SAT, WINTER_VAL);
 
             // Blend between seasons
             float TimeOfYear = worldDay % 120;
