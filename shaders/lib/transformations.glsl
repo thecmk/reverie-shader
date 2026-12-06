@@ -88,7 +88,7 @@ Positions from_norm_len(vec3 PlayerPosN, float Len, bool IsDH, bool ShouldUnjitt
     Pos.PlayerN = PlayerPosN;
     Pos.Player = PlayerPosN * Len;
     Pos.ViewN = player_view(Pos.PlayerN, IsDH);
-    Pos.View = player_view(Pos.Player, IsDH);
+    Pos.View = Pos.ViewN * Len;
     Pos.Screen = view_screen(Pos.View, IsDH, ShouldUnjitter);
     Pos.World = Pos.Player + cameraPosition;
     return Pos;

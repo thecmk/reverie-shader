@@ -160,7 +160,7 @@ vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither,
         #endif
 
         SkyColor += get_stars(EndPos);
-        mat2x3 Vl = aerial_prespective_ld(StartPos, view_player(Dir * 1000, IsDH), Pos.Screen, view_player(Dir, IsDH), Dither, 0, false, IsDH);
+        mat2x3 Vl = aerial_prespective_ld(StartPos, EndPos * 1000, Pos.Screen, EndPos, Dither, 0, false, IsDH);
         SkyColor = blend_vl(SkyColor, Vl);
         FinalColor += SkyColor * LightmapSky * (1 - Hit);
     }

@@ -119,8 +119,6 @@ mat2x3 do_water_vl(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, float Dither, ve
     const float SIGMA_WATER = 1;
     const vec3 WATER_EXTINCTION = SIGMA_WATER * (WATER_ABSORBTION + WATER_SCATTERING);
 
-    vec3 WorldPos = cameraPosition + StartPos;
-    
     vec3 Step = (EndPos - StartPos) / STEP_COUNT;
     float StepSize = length(Step);
 
@@ -142,6 +140,11 @@ mat2x3 do_water_vl(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, float Dither, ve
 
     float CloudShadow = cloud_shadows(StartPos + cameraPosition);
 
+    const float DistToSky = 5;
+    const vec3 SkyAttenuation = exp(-DistToSky * WATER_EXTINCTION);
+    float DistToSun = DistToSky / max(0.0001, PLAYER_LIGHT_VEC.y);
+    vec3 SunAttenuation = exp(-DistToSun * WATER_EXTINCTION);
+
     if(!DoRT) {
         float Shadow = eyeBrightnessSmooth.y / 240.0 * CloudShadow;
         if(isEyeInWater == 1)
@@ -153,20 +156,13 @@ mat2x3 do_water_vl(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, float Dither, ve
         TotalTransmittance = exp(-Density * WATER_EXTINCTION * STEP_COUNT);
         Transmittance = TotalTransmittance;
 
-        float DistToSky = 5;
-        float DistToSun = DistToSky / max(0.0001, PLAYER_LIGHT_VEC.y);
-        vec3 SkyAttenuation = exp(-DistToSky * WATER_EXTINCTION);
-        vec3 SunAttenuation = exp(-DistToSun * WATER_EXTINCTION);
-
+        
         TotalScattering = AmbientColor * ISOTROPIC_PHASE * SkyAttenuation + LightColorDirect * (SunPhase + MS) * Shadow * SunAttenuation;
     } else {
         Transmittance = exp(-Density * WATER_EXTINCTION);
 
         for (int i = 1; i <= STEP_COUNT; i++) {
-            vec3 WorldPosC = PlayerPosC + cameraPosition;
 
-            float DistToSky = 5;
-            vec3 SkyAttenuation = exp(-DistToSky * WATER_EXTINCTION);
             TotalScattering += TotalTransmittance * AmbientColor * SkyAttenuation * ISOTROPIC_PHASE;
 
             vec3 ShadowNDCPosC = player_shadow(PlayerPosC);
@@ -175,10 +171,10 @@ mat2x3 do_water_vl(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, float Dither, ve
             float ShadowFactor = get_shadow_unfiltered(PlayerPosC, ShadowPosC, false).r * CloudShadow;
 
             if (ShadowFactor > 0.01) { // Is in sun
-                if(isEyeInWater == 1)
+                if(isEyeInWater == 1) {
+                    vec3 WorldPosC = PlayerPosC + cameraPosition;
                     ShadowFactor *= pow2(get_water_caustics(WorldPosC));
-                float DistToSun = DistToSky / max(0.0001, PLAYER_LIGHT_VEC.y);
-                vec3 SunAttenuation = exp(-DistToSun * WATER_EXTINCTION);
+                }
                 TotalScattering += TotalTransmittance * LightColorDirect * SunAttenuation * (SunPhase + MS) * ShadowFactor;
             }
 

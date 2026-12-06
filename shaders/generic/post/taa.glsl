@@ -114,18 +114,16 @@ vec3 T2x(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
     return Color;
 }
 
-vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 PlayerPos, vec3 PlayerPosN, sampler2D Sampler, out float DistToCloudCurrent) {
+vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 PlayerPos, vec3 ViewPosN, sampler2D Sampler, out float DistToCloudCurrent) {
     const int VOLUMETRICS_RES_INV = int(1 / VOLUMETRICS_RES);
     DistToCloudCurrent = texelFetch(image1Sampler, ivec2(FragCoord * VOLUMETRICS_RES), 0).r * farLod * 4;
-    float DepthToCloud = view_screen(player_view(PlayerPosN * DistToCloudCurrent, IsDH), IsDH, false).z;
+    float DepthToCloud = view_screen(ViewPosN * DistToCloudCurrent, IsDH, false).z;
     DepthToCloud = min(1, DepthToCloud); // It can sometimes go over 1 with DH (maybe float imprecision?)
 
     // Prevent clouds from clipping in front of objects
     if(DepthToCloud > ScreenPos.z && ScreenPos.z < 1) return vec4(0, 0, 0, 1);
 
     vec2 PrevCoord = toPrevScreenPos(ScreenPos.xy, DepthToCloud, IsDH, false).xy;
-    int Index = bayer_index(frameCounter % 16);
-    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(Index * VOLUMETRICS_RES, Index) % VOLUMETRICS_RES_INV;
 
     // Sample last updated pos when there's no other data available 
     bool WasOffScreen = clamp(PrevCoord + resolutionInv * VOLUMETRICS_RES_INV, 0, 1) != PrevCoord + resolutionInv * VOLUMETRICS_RES_INV;
@@ -138,6 +136,9 @@ vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Pl
         Color = max(Color, 0);
         return Color;
     }
+    
+    int Index = bayer_index(frameCounter % 16);
+    ivec2 LastUpdatePos = FragCoord - FragCoord % VOLUMETRICS_RES_INV + ivec2(Index * VOLUMETRICS_RES, Index) % VOLUMETRICS_RES_INV;
 
     // Only update when there's new samples
     bool IsSampleNotCurrent = any(notEqual(FragCoord, LastUpdatePos));

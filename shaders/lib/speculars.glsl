@@ -1,6 +1,6 @@
 vec3 schlick(vec3 N, vec3 V, vec3 F0) {
-    float cosTheta = clamp(dot(N, V), 0, 1);
-    return F0 + (1 - F0) * pow(1 - cosTheta, 5);
+    float OneMinusCosTheta = 1 - clamp(dot(N, V), 0, 1);
+    return F0 + (1 - F0) * pow4(OneMinusCosTheta) * OneMinusCosTheta;
 }
 
 // https://www.researchgate.net/publication/221546550_Fresnel_Term_Approximations_for_Metals
@@ -17,7 +17,10 @@ vec3 fresnel_metals(vec3 N, vec3 V, mat2x3 F) {
     const float thetaM = 1.425934;
     const float cosThetaM = cos(thetaM);
 
-    vec3 a = (F[0] + (1 - F[0]) * pow(1 - cosThetaM, 5) - F[1]) / (cosThetaM * pow(1 - cosThetaM, 6));
+    const float cosThetaM5 = pow4(1 - cosThetaM) * (1 - cosThetaM);
+    const float denom = 1 / (cosThetaM * cosThetaM5 * (1-cosThetaM));
+
+    vec3 a = (F[0] + (1 - F[0]) * cosThetaM5 - F[1]) * denom;
 
     float cosTheta = clamp(dot(N, V), 0, 1);
 
@@ -31,10 +34,13 @@ float GetNoHSquared(float NoL, float NoV, float VoL) {
     const float SUN_RADIUS = 0.017;
     const float MOON_RADIUS = 0.02;
 
-    float radiusTan = sunAngle < 0.5 ? tan(SUN_RADIUS) : tan(MOON_RADIUS);
-    
-    // radiusCos can be precalculated if radiusTan is a directional light
-    float radiusCos = inversesqrt(1.0 + radiusTan * radiusTan);
+    const float SUN_RADIUS_TAN = tan(SUN_RADIUS);
+    const float MOON_RADIUS_TAN = tan(MOON_RADIUS);
+    const float SUN_RADIUS_COS = cos(SUN_RADIUS);
+    const float MOON_RADIUS_COS = cos(MOON_RADIUS);
+
+    float radiusTan = sunAngle < 0.5 ? SUN_RADIUS_TAN : MOON_RADIUS_TAN;
+    float radiusCos = sunAngle < 0.5 ? SUN_RADIUS_COS : MOON_RADIUS_COS;
     
     // Early out if R falls within the disc
     float RoL = 2.0 * NoL * NoV - VoL;

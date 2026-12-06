@@ -69,9 +69,12 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
         bool RoughReflections = false;
         #endif
 
+        vec2 Noise; float Roughness;
+        if(RoughReflections) { 
+            vec2 Noise = blue_noise(gl_FragCoord.xy, true).rg;
+            float Roughness = smoothness_to_roughness(Smoothness);
+        }
         float RayCount = RoughReflections ? ROUGH_REFLECTIONS_STEPS : 1;
-        vec2 Noise = blue_noise(gl_FragCoord.xy, true).rg;
-        float Roughness = smoothness_to_roughness(Smoothness);
         mat3 TBN = tbn_normal(Mat.Normal);
         for(int i = 1; i <= RayCount; i++) {
             vec3 RefNormal;
@@ -96,16 +99,18 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
                 ReflectionBlendFactor *= Mat.Albedo;
             }
             
-            OutCol = ssr(RefNormal, Pos, IsDH, Mat.Lightmap.y, Dither, Smoothness, _ReflectionHit) 
+            OutCol += ssr(RefNormal, Pos, IsDH, Mat.Lightmap.y, Dither, Smoothness, _ReflectionHit) 
                 * ReflectionBlendFactor * Mat.chunkFade;
         }
     }
 
     // Specular
     if(_ReflectionHit < 0.99) {
-        float Shadow = texture(colortex5, Pos.Screen.xy).r;
         float NdotL = max(dot(sLightPosN, Mat.Normal), 0);
-        Shadow *= NdotL;
+        float Shadow = 0;
+        if(NdotL > 1e-6) {
+            Shadow = texture(colortex5, Pos.Screen.xy).r * NdotL;
+        }
         if (Shadow != 0) {
             vec3 H = normalize(sLightPosN - Pos.ViewN); // Half-way vector
             vec3 F;
@@ -140,8 +145,6 @@ void main() {
     Positions Pos = get_positions(texcoord, Depth, IsDH, true);
     bool IsHand;
     Depth = correct_hand_depth(Depth, IsDH, IsHand);
-
-    float Dither = dither(gl_FragCoord.xy, true);
 
     if (Depth < 1) {
         mat2x4 GbufferData = mat2x4(texture(colortex1, texcoord), texture(colortex2, texcoord));
@@ -185,6 +188,9 @@ void main() {
             Color = texture(colortex0, Pos.Screen.xy);
         }
 
+        float Dither = dither(gl_FragCoord.xy, true);
+
+
         // Reflections on the material closest to the camera
         if(Mat.Id != MATERIAL_WATER) {
             Color.rgb += all_reflections(Mat, Pos, Dither, IsDH);
@@ -203,11 +209,10 @@ void main() {
 
         // Clouds
         #if (defined CLOUDS) && (defined DIMENSION_OVERWORLD)
-            TemporalClouds = temporal_upscale_clouds(Pos1.Screen, IsDH, ivec2(gl_FragCoord.xy), Pos1.Player, Pos1.PlayerN, colortex6, _DistToClouds);
+            TemporalClouds = temporal_upscale_clouds(Pos1.Screen, IsDH, ivec2(gl_FragCoord.xy), Pos1.Player, Pos1.ViewN, colortex6, _DistToClouds);
         #endif   
 
         // Translucents
-        DistToTranslucents = length(Pos.Player) + 0.01; // bias fixes translucents underwater
         TranslucentData = texture(colortex12, texcoord);
         if(Mat.Id != MATERIAL_WATER && Depth != Depth1) { 
             TranslucentsVlResult = do_vl(Pos.Player, Pos1.Player, Pos1.PlayerN, Pos1.Screen, Dither, LightColorDirect, IsDH1, VL_SAMPLES, false, false);
@@ -215,7 +220,7 @@ void main() {
         // Water
         if (isEyeInWater == 0) {
             float WaterDepthMin = uintBitsToFloat(texture(water_depth_minSampler, texcoord).r);
-            if(WaterDepthMin < length(Pos1.Player)) {
+            if(pow2(WaterDepthMin) < len2(Pos1.Player)) {
                 DistToWater = WaterDepthMin - 0.1;
                 WaterVlResult = do_water_vl(Pos.PlayerN * WaterDepthMin, Pos1.Player, Pos.PlayerN, Dither, LightColorDirect, vec3(Pos.Screen.xy, Depth1), IsDH1, 4, VL_WATER_RT);
                 
@@ -242,6 +247,7 @@ void main() {
             }
         }
 
+        DistToTranslucents = length(Pos.Player) + 0.01; // bias fixes translucents underwater
         // Actually blend
         if (_DistToClouds >= DistToWater && _DistToClouds >= DistToTranslucents) {
             blend_clouds(Color, TemporalClouds, _DistToClouds);
@@ -288,7 +294,7 @@ void main() {
 
         #ifdef CLOUDS
             float _DistToClouds;
-            TemporalClouds = temporal_upscale_clouds(Pos.Screen, IsDH, ivec2(gl_FragCoord.xy), Pos.Player, Pos.PlayerN, colortex6, _DistToClouds);
+            TemporalClouds = temporal_upscale_clouds(Pos.Screen, IsDH, ivec2(gl_FragCoord.xy), Pos.Player, Pos.ViewN, colortex6, _DistToClouds);
             Color.rgb = blend_vl(Color.rgb, TemporalClouds);
         #endif   
     }

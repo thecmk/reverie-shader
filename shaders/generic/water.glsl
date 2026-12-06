@@ -30,11 +30,12 @@ float get_water_height(vec3 WorldPos) {
     const float WAVE_ITER = 16;
     vec2 FlowDir = windDirection;
     float Amp = 1, Speed = 0.2, Sum = 0, AmpSum = 0;
+    mat2 FlowRotMat = rotation_mat(2.2242);
     for (int i = 1; i <= WAVE_ITER; i++) {
         vec2 PrevWave = sine_d(Coords, Amp, Speed, FlowDir);
 
         Coords *= 1 + 2.5 / WAVE_ITER;
-        FlowDir = rotate(FlowDir, 2.2242);
+        FlowDir = FlowDir * FlowRotMat;
         Amp *= 1 - 0.2 / WAVE_ITER;
         Speed *= 1 + 2.25 / WAVE_ITER;
 
@@ -53,9 +54,10 @@ vec2 get_water_height_d(vec3 WorldPos) {
     vec2 Sum = vec2(0), FlowDir = windDirection;
     float Amp = 1, Speed = 0.2, AmpSum = 0;
     vec2 PrevWave = vec2(0); // Used for domain warping
+    mat2 FlowRotMat = rotation_mat(2.2242);
     for (int i = 1; i <= WAVE_ITER; i++) {
         Coords *= 1 + 2.5 / WAVE_ITER;
-        FlowDir = rotate(FlowDir, 2.2242);
+        FlowDir = FlowDir * FlowRotMat;
         Amp *= 1 - 0.2 / WAVE_ITER;
         Speed *= 1 + 2.25 / WAVE_ITER;
 
@@ -115,7 +117,6 @@ vec3 get_water_parallax(vec3 WorldPos, vec3 PlayerPosN) {
     return CurrentPos;
 }
 
-// TODO: Make these blend nicer
 // TODO: Make these work with PBR porosity
 MaterialProperties get_puddles(Positions Pos, MaterialProperties Mat, inout vec3 Color, inout float PuddleStrength) {
     if(Mat.Id == MATERIAL_WATER) return Mat; // No puddles on metals or water
@@ -137,7 +138,7 @@ MaterialProperties get_puddles(Positions Pos, MaterialProperties Mat, inout vec3
     Mat.Smoothness = hardcoded_smoothness(MATERIAL_WATER);
     Mat.F0 = hardcoded_f0(MATERIAL_WATER);
 
-    Mat.Normal = view_player(Mat.FlatNormal, false);
+    Mat.Normal = vec3(0, 1, 0);
     Mat.Normal = tbn_normal(Mat.Normal) * get_water_normal(WorldPos * 3, Mat.Normal);
     Mat.Normal = player_view(Mat.Normal, false);
 
