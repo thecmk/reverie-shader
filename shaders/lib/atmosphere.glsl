@@ -226,8 +226,10 @@ ScatteringResult calc_atm_scatt(vec3 Origin, vec3 Dir, vec3 SunDir, const int ST
     return result;
 }
 
+
 float height_falloff(float Height, const float MAX_HEIGHT) {
-    return 1 - linstep(MAX_HEIGHT - 100, MAX_HEIGHT, Height);
+    // return 1 - linstep(MAX_HEIGHT - 100, MAX_HEIGHT, Height);
+    return exp2(-0.05 * max(0, Height - MAX_HEIGHT + 70));
 }
 
 vec3 get_direct_color(const bool IsMoon, float Len) {

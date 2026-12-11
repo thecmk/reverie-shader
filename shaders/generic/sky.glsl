@@ -89,7 +89,7 @@ vec3 get_sky_overworld(vec3 ViewPosN, const bool DrawSun, float PlayerPosY) {
 
     vec3 SkyColor = texture_rgbm(atm_imageSampler, coords_skyview(vec2(u, v))).rgb;
 
-    float Fade = smoothstep(-0.02, 0.1, PlayerPosY);
+    float Fade = smoothstep(-0.02, 0.25, PlayerPosY);
 
     if (DrawSun) {
         SkyColor += step(0.9998, dot( sunPosN, ViewPosN)) * dataBuf.SunColor * Fade * 100;

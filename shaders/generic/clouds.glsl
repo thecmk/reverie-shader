@@ -133,7 +133,7 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
 
         float Transmittance = exp(-Density * StepSize * CLOUD_EXTINCTION);
         
-        float AmbientFactor = 0.3 + 0.7 * linstep(CLOUD_LOWER_PLANE, CLOUD_UPPER_PLANE, WorldPosC.y);
+        float AmbientFactor = linstep(CLOUD_LOWER_PLANE, CLOUD_UPPER_PLANE, WorldPosC.y);
         vec3 Scattering = dataBuf.AmbientColor * ISOTROPIC_PHASE * 10 * AmbientFactor;
 
         bool DoCheapLightTrace = TotalTransmittance < 0.3;    

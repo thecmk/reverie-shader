@@ -165,7 +165,7 @@ const bool VL_WATER_RT = bool(VL_WATER_MODE);
 #endif
 
 #ifdef DIMENSION_END
-const float sunPathRotation = -135;
+const float sunPathRotation = -150;
 #else
 const float sunPathRotation = -35; // [-40 -35 -30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30 35 40]
 #endif

@@ -110,7 +110,7 @@ vec3 get_water_parallax(vec3 WorldPos, vec3 PlayerPosN) {
     float CurrentHeight = InitialHeight;
     
     for(int i = 0; i < StepCount; i++) {      
-        float NewHeight = get_water_height(CurrentPos) + InitialHeight;
+        float NewHeight = -get_water_height(CurrentPos) + InitialHeight;
         CurrentPos += Offset * (CurrentHeight - NewHeight);
         CurrentHeight = NewHeight;
     }

@@ -8,8 +8,8 @@ mat2x3 nether_fog(vec3 StartPos, vec3 EndPos, vec3 PlayerPosN, vec3 ScreenPos, f
         const float DENSITY = 0.05;
         const float MAX_HEIGHT = 120.0;
     #else
-        const vec3 SCATTERING = srgb_rec2020(vec3(0.2, 0.4, 1.0));
-        const vec3 ABSORBTION = srgb_rec2020((vec3(0.01, 1.2, 2.0) * 0.3));
+        const vec3 SCATTERING = vec3(0.05, 0.2, 0.4) * REC709_REC2020;
+        const vec3 ABSORBTION = vec3(0.2, 0.45, 1.0) * 0.5 * REC709_REC2020;
         const float DENSITY = 0.25;
         const float MAX_HEIGHT = 200.0;
     #endif
