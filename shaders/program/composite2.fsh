@@ -48,8 +48,9 @@ void blend_translucents(inout vec4 Color, vec4 TranslucentData, mat2x3 Transluce
 }
 
 
-void blend_water(inout vec4 Color, mat2x3 WaterVlResult, float Dist, float Fade) {
+void blend_water(inout vec4 Color, mat2x3 WaterVlResult, float Dist, bool IsSnellsWindowReflection, float Fade) {
     if(Dist < 1e6) {
+        if(IsSnellsWindowReflection) Color.rgb = vec3(0);
         Color.rgb = mix(Color.rgb, blend_vl(Color.rgb, WaterVlResult), Fade);
     }
 }
@@ -62,7 +63,7 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
     float Smoothness = get_smoothness(Mat.Smoothness, Mat.Id);
 
     float _ReflectionHit = 0.0;
-    if (Smoothness > 0.3 && isEyeInWater == 0) {
+    if (Smoothness > 0.3) {
         #ifdef ROUGH_REFLECTIONS
         bool RoughReflections = Smoothness < 0.95 && Mat.Id != MATERIAL_WATER;
         #else 
@@ -99,7 +100,7 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
                 ReflectionBlendFactor *= Mat.Albedo;
             }
             
-            OutCol += ssr(RefNormal, Pos, IsDH, Mat.Lightmap.y, Dither, Smoothness, _ReflectionHit) 
+            OutCol = ssr(RefNormal, Pos, IsDH, Mat.Lightmap.y, Dither, Smoothness, _ReflectionHit) 
                 * ReflectionBlendFactor * Mat.chunkFade;
         }
     }
@@ -112,6 +113,7 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
             Shadow = texture(colortex5, Pos.Screen.xy).r * NdotL;
         }
         if (Shadow != 0) {
+            float CloudShadow = pow4(smoothstep(0.6, 1.0, cloud_shadows(Pos.World)));
             vec3 H = normalize(sLightPosN - Pos.ViewN); // Half-way vector
             vec3 F;
             if (IsHardcodedMetal) {
@@ -131,7 +133,7 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
                 Specular *= WaterColor;
             }
             
-            OutCol += Specular * LightColorDirect * Shadow * Mat.chunkFade * (1 - _ReflectionHit);
+            OutCol += Specular * LightColorDirect * Shadow * CloudShadow * Mat.chunkFade * (1 - _ReflectionHit);
         }
     }
 
@@ -150,7 +152,6 @@ void main() {
         mat2x4 GbufferData = mat2x4(texture(colortex1, texcoord), texture(colortex2, texcoord));
         MaterialProperties Mat = unpack_material(GbufferData, IsDH);
 
-
         if(Mat.Id == MATERIAL_WATER) {
             Mat.Normal = view_player(Mat.Normal, IsDH);
             mat3 TBN = tbn_normal(Mat.Normal);
@@ -163,11 +164,12 @@ void main() {
         bool IsDH1;
         float Depth1 = get_depth_solid(texcoord, IsDH1);
         Positions Pos1 = get_positions(texcoord, Depth1, IsDH1, true);
+        vec3 ScreenPosRef = Pos.Screen.xyz;
         if (Depth != Depth1 && Depth1 < 1) {
             vec3 RefractedDir = refract2(Pos.ViewN, Mat.Normal, Mat.FlatNormal, 0.7518);
 
             vec3 RefractedPos = Pos1.View + RefractedDir * distance(Pos.View, Pos1.View);
-            vec3 ScreenPosRef = view_screen(RefractedPos, IsDH1, true);
+            ScreenPosRef = view_screen(RefractedPos, IsDH1, true);
 
             vec4 NewDepths;
             if(IsDH1) {
@@ -181,12 +183,8 @@ void main() {
             else {
                 Depth1 = lerp(NewDepths.x, NewDepths.y, NewDepths.z, NewDepths.w, ScreenPosRef.xy);
             }
-
-            Color = texture(colortex0, ScreenPosRef.xy);
         }
-        else {
-            Color = texture(colortex0, Pos.Screen.xy);
-        }
+        Color = texture(colortex0, ScreenPosRef.xy);
 
         float Dither = dither(gl_FragCoord.xy, true);
 
@@ -200,12 +198,12 @@ void main() {
         vec4 ArmorGlintData = texture(colortex10, texcoord);
         Color.rgb += ArmorGlintData.rgb * get_luminance_rec2020(Color.rgb) * 20;
 
-
+        
 
         // Translucent blending
         float _DistToClouds = 1e6, DistToWater = 1e6, DistToTranslucents = 1e6;
         vec4 TranslucentData;
-        mat2x3 TranslucentsVlResult = mat2x3(0,0,0,1,1,1), WaterVlResult;
+        mat2x3 TranslucentsVlResult = mat2x3(0,0,0,1,1,1), WaterVlResult = mat2x3(0,0,0,1,1,1);
 
         // Clouds
         #if (defined CLOUDS) && (defined DIMENSION_OVERWORLD)
@@ -218,11 +216,16 @@ void main() {
             TranslucentsVlResult = do_vl(Pos.Player, Pos1.Player, Pos1.PlayerN, Pos1.Screen, Dither, LightColorDirect, IsDH1, VL_SAMPLES, false, false);
         }
         // Water
-        if (isEyeInWater == 0) {
+        #ifndef SNELLS_WINDOW
+        if (isEyeInWater != 1) {
+        #endif
             float WaterDepthMin = uintBitsToFloat(texture(water_depth_minSampler, texcoord).r);
-            if(pow2(WaterDepthMin) < len2(Pos1.Player)) {
+            bool IsWater = pow2(WaterDepthMin) < len2(Pos1.Player);
+            if(IsWater) {
                 DistToWater = WaterDepthMin - 0.1;
-                WaterVlResult = do_water_vl(Pos.PlayerN * WaterDepthMin, Pos1.Player, Pos.PlayerN, Dither, LightColorDirect, vec3(Pos.Screen.xy, Depth1), IsDH1, 4, VL_WATER_RT);
+                if(isEyeInWater != 1) {
+                    WaterVlResult = do_water_vl(Pos.PlayerN * WaterDepthMin, Pos1.Player, Pos.PlayerN, Dither, LightColorDirect, vec3(Pos.Screen.xy, Depth1), IsDH1, 4, VL_WATER_RT);
+                }
                 
                 // Water reflections
                 Positions WaterPos = from_norm_len(Pos.PlayerN, WaterDepthMin, IsDH, true);
@@ -245,22 +248,32 @@ void main() {
 
                 WaterVlResult[0] += all_reflections(WaterMat, WaterPos, Dither, IsDH);
             }
+        #ifndef SNELLS_WINDOW
         }
+        #endif
+
+        bool IsSnellsWindowReflection = false;
+        #ifdef SNELLS_WINDOW
+            if(isEyeInWater == 1 && (IsWater || Depth == 1)) {
+                vec3 RefDir = refract(Pos.ViewN, Mat.Normal, 1.33333);
+                IsSnellsWindowReflection = dot(RefDir, gbufferModelView[1].xyz) <= 0;
+            }
+        #endif
 
         DistToTranslucents = length(Pos.Player) + 0.01; // bias fixes translucents underwater
         // Actually blend
         if (_DistToClouds >= DistToWater && _DistToClouds >= DistToTranslucents) {
             blend_clouds(Color, TemporalClouds, _DistToClouds);
             if (DistToWater >= DistToTranslucents) {
-                blend_water(Color, WaterVlResult, DistToWater, Mat.chunkFade);
+                blend_water(Color, WaterVlResult, DistToWater, IsSnellsWindowReflection, Mat.chunkFade);
                 blend_translucents(Color, TranslucentData, TranslucentsVlResult, DistToTranslucents);
             } else {
                 blend_translucents(Color, TranslucentData, TranslucentsVlResult, DistToTranslucents);
-                blend_water(Color, WaterVlResult, DistToWater, Mat.chunkFade);
+                blend_water(Color, WaterVlResult, DistToWater, IsSnellsWindowReflection, Mat.chunkFade);
             }
         }
         else if (DistToWater >= _DistToClouds && DistToWater >= DistToTranslucents) {
-            blend_water(Color, WaterVlResult, DistToWater, Mat.chunkFade);
+            blend_water(Color, WaterVlResult, DistToWater, IsSnellsWindowReflection, Mat.chunkFade);
             if (_DistToClouds >= DistToTranslucents) {
                 blend_clouds(Color, TemporalClouds, _DistToClouds);
                 blend_translucents(Color, TranslucentData, TranslucentsVlResult, DistToTranslucents);
@@ -273,9 +286,9 @@ void main() {
             blend_translucents(Color, TranslucentData, TranslucentsVlResult, DistToTranslucents);
             if (_DistToClouds >= DistToWater) {
                 blend_clouds(Color, TemporalClouds, _DistToClouds);
-                blend_water(Color, WaterVlResult, DistToWater, Mat.chunkFade);
+                blend_water(Color, WaterVlResult, DistToWater, IsSnellsWindowReflection, Mat.chunkFade);
             } else {
-                blend_water(Color, WaterVlResult, DistToWater, Mat.chunkFade);
+                blend_water(Color, WaterVlResult, DistToWater, IsSnellsWindowReflection, Mat.chunkFade);
                 blend_clouds(Color, TemporalClouds, _DistToClouds);
             }
         }

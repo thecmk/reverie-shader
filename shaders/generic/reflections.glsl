@@ -104,8 +104,30 @@ bool sample_ref_capture(vec3 StartPos, vec3 Dir, bool IsDH, float Dither, out ve
     return false;
 }
 
+mat2x3 snells_aware_fog(bool IsReflectionUnderwater, vec3 StartPos, vec3 EndPos, vec3 ScreenPos, vec3 DirPlayer,
+    float Dither, bool IsDH) {
+    #ifdef SNELLS_WINDOW
+        if(IsReflectionUnderwater) {
+            return do_water_vl(StartPos, EndPos, DirPlayer, Dither, LightColorDirect, ScreenPos, IsDH, 1, false);
+        }
+    #endif
+    return aerial_prespective_ld(StartPos, EndPos, ScreenPos, DirPlayer, Dither, 1, false, IsDH);
+}
+
 vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither, float Smoothness, inout float Hit) {
     vec3 Dir = reflect(Pos.ViewN, Normal);
+    bool IsReflectionUnderwater = false;
+
+    #ifdef SNELLS_WINDOW
+        if(isEyeInWater == 1) {
+            vec3 RefDir = refract(Pos.ViewN, Normal, 1.33333);
+            if(dot(RefDir, gbufferModelView[1].xyz) <= 0)
+                IsReflectionUnderwater = true;
+            else
+                return vec3(0);
+
+        }
+    #endif
 
     vec3 RayPos; 
     Hit = raytrace(Pos.Screen, Pos.View, Dir, IsDH, Dither, Smoothness, RayPos);
@@ -128,6 +150,7 @@ vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither,
         }
     #endif
 
+
     vec3 FinalColor = vec3(0);
     if(Hit > 0) {
         vec3 TerrainColor;
@@ -137,7 +160,7 @@ vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither,
             TerrainColor = SphereColor;
         vec3 StartPos = Pos.Player;
         vec3 EndPos = view_player(screen_view(RayPos, IsRayDH, true), IsRayDH);
-        mat2x3 Vl = aerial_prespective_ld(StartPos, EndPos, Pos.Screen, view_player(Dir, IsDH), Dither, 0, false, IsDH);
+        mat2x3 Vl = snells_aware_fog(IsReflectionUnderwater, StartPos, EndPos, Pos.Screen, view_player(Dir, IsDH), Dither, IsDH);
         TerrainColor = blend_vl(TerrainColor, Vl); 
 
         #ifdef BORDER_FOG
@@ -152,7 +175,11 @@ vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither,
         // Sky reflections
         vec3 StartPos = Pos.Player;
         vec3 EndPos = view_player(Dir, IsDH);
-        vec3 SkyColor = get_sky(Dir, false, EndPos.y);
+        vec3 SkyColor = vec3(0);
+        #ifdef SNELLS_WINDOW
+            if(!IsReflectionUnderwater)
+        #endif
+        SkyColor = get_sky(Dir, false, EndPos.y);
         #if (defined CLOUDS) && (defined DIMENSION_OVERWORLD) 
             vec3 P = EndPos;
             vec2 CloudPos = vec2(P.x, P.z) / (1 + P.y);
@@ -160,7 +187,7 @@ vec3 ssr(vec3 Normal, Positions Pos, bool IsDH, float LightmapSky, float Dither,
         #endif
 
         SkyColor += get_stars(EndPos);
-        mat2x3 Vl = aerial_prespective_ld(StartPos, EndPos * 1000, Pos.Screen, EndPos, Dither, 0, false, IsDH);
+        mat2x3 Vl = snells_aware_fog(IsReflectionUnderwater, StartPos, EndPos * 1000, Pos.Screen, EndPos, Dither, IsDH);
         SkyColor = blend_vl(SkyColor, Vl);
         FinalColor += SkyColor * LightmapSky * (1 - Hit);
     }

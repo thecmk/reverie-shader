@@ -89,6 +89,9 @@ option.PUDDLES=Water Puddles
 option.PUDDLES.comment=Adds water puddles when it's raining
 option.PUDDLE_COVERAGE=Puddle Coverage
 
+option.SNELLS_WINDOW=Water Snell's Window
+option.SNELLS_WINDOW.comment=When underwater, make the surface reflect underwater materials, like in real life.
+
 option.BORDER_FOG=Border Fog
 
 option.AO_MODE=Ambient Occlusion
