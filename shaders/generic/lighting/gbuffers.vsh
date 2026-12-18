@@ -35,6 +35,7 @@ void init_generic() {
     DataOut.lmcoord = max(DataOut.lmcoord * 1.06667 - 0.0648, 0);
     
     DataOut.glcolor = gl_Color;
+
     DataOut.Id = mc_Entity.x - 10000.0;
     #ifdef DH_TERRAIN
         switch(dhMaterialId) {
@@ -43,6 +44,13 @@ void init_generic() {
             break;
         case DH_BLOCK_LEAVES:
             DataOut.Id = MATERIAL_LEAVES;
+            break;
+        case DH_BLOCK_UNKNOWN:
+            if(abs(gl_Color.b - gl_Color.g) > 0.01) { // Is grass/vegetation 
+                DataOut.Id = MATERIAL_SHORT_PLANT;
+            } else { // Otherwise, probably some block that needs SSS
+                DataOut.Id = MATERIAL_SSS_STRONG;
+            }
             break;
         default:
             DataOut.Id = 0;
