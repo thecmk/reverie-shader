@@ -101,5 +101,4 @@ void main() {
 
     // Color.rgb = texture(shadowcolor0, texcoord).rgb;
 
-    imageStore(water_depth_min, ivec2(gl_FragCoord.xy), uvec4(floatBitsToUint(1e6))); // Clear
 }

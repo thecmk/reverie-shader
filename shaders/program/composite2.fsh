@@ -63,7 +63,7 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
     float Smoothness = get_smoothness(Mat.Smoothness, Mat.Id);
 
     float _ReflectionHit = 0.0;
-    if (Smoothness > 0.3) {
+    if (Smoothness > 0.2) {
         #ifdef ROUGH_REFLECTIONS
         bool RoughReflections = Smoothness < 0.95 && Mat.Id != MATERIAL_WATER;
         #else 
@@ -113,7 +113,11 @@ vec3 all_reflections(MaterialProperties Mat, Positions Pos, float Dither, bool I
             Shadow = texture(colortex5, Pos.Screen.xy).r * NdotL;
         }
         if (Shadow != 0) {
-            float CloudShadow = pow4(smoothstep(0.6, 1.0, cloud_shadows(Pos.World)));
+            #ifdef CLOUDS
+                float CloudShadow = pow4(smoothstep(0.6, 1.0, cloud_shadows(Pos.World)));
+            #else
+                float CloudShadow = 1;
+            #endif
             vec3 H = normalize(sLightPosN - Pos.ViewN); // Half-way vector
             vec3 F;
             if (IsHardcodedMetal) {

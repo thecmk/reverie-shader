@@ -59,3 +59,75 @@ vec3 get_wavy_plants(vec3 WorldPos, float Id, bool IsBelowMid) {
     }
     return WorldPos;
 }
+
+vec2 change_dir(vec3 Coords, vec3 WorldNormal) {
+    if(abs(WorldNormal.y) < 0.01) {
+        if(abs(WorldNormal.x) < 0.5) {
+            Coords.xz = Coords.xy * sign(-WorldNormal.z);
+        } else {
+            Coords.xz = Coords.yz * sign(-WorldNormal.x);
+        }
+    }
+    return Coords.xz;
+}
+
+MaterialProperties shader_snow(MaterialProperties Mat, Positions Pos, mat3 TBN, float Ao, bool IsDH) {
+    if(snowStrength < 0.01) return Mat;
+    if(Mat.Id >= MATERIAL_SSS_WEAK && Mat.Id <= MATERIAL_TALL_PLANT_UPPER) return Mat;
+
+    // We need player feet pos here
+    mat4 m = IsDH ? vxModelViewInv : gbufferModelViewInverse;
+    Pos.Player += m[3].xyz;
+    Pos.World = Pos.Player + cameraPosition;
+    #ifdef WAVY_PLANTS
+        if(Mat.Id == MATERIAL_LEAVES || Mat.Id == MATERIAL_SHORT_PLANT) {
+            Pos.World -= (get_wavy_plants(Pos.World, Mat.Id, false) - Pos.World);
+        }
+    #endif
+
+    #if !(defined DH_TERRAIN) && !(defined VOXY_TERRAIN)
+        vec2 PrevCoord = toPrevScreenPos(Pos.Screen.xy, Pos.Screen.z, IsDH, false);
+        float WaterDepthMin = uintBitsToFloat(texture(water_depth_minSampler, PrevCoord).r);
+        bool IsWater = pow2(WaterDepthMin) < len2(Pos.Player);
+        if(IsWater) return Mat;
+    #endif
+
+    float NoiseBase = texture(cloudNoise, Pos.World.xz * 0.02).r;
+    
+    NoiseBase -= clamp(1 - Mat.Lightmap.y, 0, 1); 
+    float NdotU = dot(Mat.FlatNormal, gbufferModelView[1].xyz);
+    if(Mat.Id == MATERIAL_SHORT_PLANT) {
+        Ao *= fract(abs(Pos.World.y)) * 3; // Add snow to bottom of plants
+    }
+    NoiseBase *= max_component(vec3(0, NdotU, 1 - pow2(Ao))); // Add snow to corners/bottom of blocks
+
+
+    if(NoiseBase < 0.01) return Mat;
+
+    float NoiseDetail = texture(worleyNoiseTexture, vec3(Pos.World.x, 0, Pos.World.z) * 0.5).r * 0.15;
+
+    // Change sample direction for blocks that don't face up, but only for fine details so that it doesn't disconnect
+    vec2 SampleCoords = change_dir(Pos.World, view_player(Mat.FlatNormal, IsDH));
+    NoiseDetail -= texture(cloudNoise, SampleCoords * 5).r * 0.05;
+
+    float Noise = NoiseBase - NoiseDetail;
+    float IsSnow = step(1 - snowStrength, Noise);
+    if(IsSnow < 0.5) return Mat;
+
+    vec3 Normal;
+    Normal.xy = (texture(cloudNoise, SampleCoords * 1).gb * 2 - 1) * 0.25;
+    Normal.xy += (texture(cloudNoise, SampleCoords * 0.2).gb * 2 - 1) * 0.5;
+    Normal.z = sqrt(max(0, 1 - dot(Normal.xy, Normal.xy)));
+    Mat.Normal = TBN * Normal;
+
+    // Magic number, controls how "melted" the snow looks
+    float Meltyness = SmoothMin(1, pow2(NoiseBase + snowStrength - 0.2), 0.25);
+    Mat.F0 = 0.02;
+    Mat.Smoothness = 0.21 + (1 - pow2(Meltyness));
+
+    Mat.Albedo = mix(Mat.Albedo, 
+        vec3(1),
+        pow2(Meltyness)
+    );
+    return Mat;
+}

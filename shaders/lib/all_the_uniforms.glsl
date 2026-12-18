@@ -106,6 +106,7 @@
     uniform float fogAmount;
     uniform float betaRfact;
     uniform vec2 windDirection;
+    uniform float snowStrength;
 
     #if defined(HDR_MOD_INSTALLED) && defined(HDR_ENABLED)
         uniform float HdrGamePeakBrightness;

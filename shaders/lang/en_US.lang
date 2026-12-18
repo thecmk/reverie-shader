@@ -127,7 +127,7 @@ option.VOXEL_DISTANCE=Voxel Distance
 option.COLORED_LIGHTS=Colored Lights
 
 option.SEASONAL_COLORS=Seasons
-option.SEASONAL_COLORS.comment=Changes the colors of vegetation to match real life seasons. By default, each season lasts 30 minecraft days
+option.SEASONAL_COLORS.comment=Changes the colors of vegetation to match real life seasons. By default, each season lasts 30 minecraft days and the first season is spring.
 option.SEASONS_TEMPERATE_BIOME_CHECK=Temperate Biomes Only
 option.SEASONS_TEMPERATE_BIOME_CHECK.comment=Excludes biomes that are too cold or hot to have seasons (ex: savanna, taiga). This option will not work correctly with some resource packs.
 
@@ -149,6 +149,10 @@ option.DH_NOISE.comment=Renders blocky noise on DH chunks to make them look less
 option.DH_NOISE_SIZE=DH Noise Size
 option.DH_CUTOFF=Distant Horizons Cutoff
 option.DH_CUTOFF.comment=Transitions from regular to DH chunks earlier than normal. Useful if you notice holes near the transition point.
+
+option.SHADER_SNOW=Shader Snow
+option.SHADER_SNOW.comment=Adds shader-side snow when the "Seasons" setting is enabled and it's winter.
+option.SHADER_SNOW_COVERAGE=Snow Coverage
 
 value.AA_MODE.0=None (TA only)
 value.AA_MODE.1=SMAA T2x
@@ -177,7 +181,7 @@ screen.screen_NETHER=Nether
 screen.screen_END=The End
 screen.screen_OTHER=Others
 screen.screen_VOXELISATION=Voxelisation
-screen.screen_SEASONAL_COLORS=Seasonal Colors
+screen.screen_SEASONAL_COLORS=Seasons
 screen.screen_WIND=Wind
 screen.screen_ATMOSPHERE_PARAMS=Atmosphere
 screen.screen_CAMERA_DEGRADATION=Degradation Effects

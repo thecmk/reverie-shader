@@ -257,6 +257,10 @@ layout(location = 1) out vec4 buf2;
     Mat.F0 = texture(specular, texcoord).g;
     Mat.Id = DataIn.Id;
 
+    #if (defined GBUFFERS_TERRAIN || defined DH_TERRAIN) && (defined DIMENSION_OVERWORLD) && (defined SHADER_SNOW) && (defined SEASONAL_COLORS)
+        Mat = shader_snow(Mat, Pos, DataIn.TBN, DataIn.glcolor.a, IsDH);
+    #endif
+
     buf1 = pack_material_buf1(Mat, false);
     buf2 = pack_material_buf2(Mat, false);
 }

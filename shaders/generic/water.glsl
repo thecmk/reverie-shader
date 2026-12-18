@@ -120,7 +120,7 @@ vec3 get_water_parallax(vec3 WorldPos, vec3 PlayerPosN) {
 // TODO: Make these work with PBR porosity
 MaterialProperties get_puddles(Positions Pos, MaterialProperties Mat, inout vec3 Color, inout float PuddleStrength) {
     if(Mat.Id == MATERIAL_WATER) return Mat; // No puddles on metals or water
-    PuddleStrength = wetness; // Only after it's raining
+    PuddleStrength = wetness * (1 - abs(1 - precipitationSmooth)); // Only after it's raining and only in biomes where it rains
     if(PuddleStrength < 0.01) return Mat;
 
     vec3 WorldPos = Pos.Player + cameraPosition;

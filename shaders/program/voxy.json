@@ -71,6 +71,7 @@
     "windDirection",
     "wetness",
     "hideGUI",
+    "snowStrength",
     "nightVision",
     "alphaTestRef"
     #ifdef HDR_ENABLED
