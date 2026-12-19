@@ -223,8 +223,13 @@ void main() {
         #ifndef SNELLS_WINDOW
         if (isEyeInWater != 1) {
         #endif
-            float WaterDepthMin = uintBitsToFloat(texture(water_depth_minSampler, texcoord).r);
-            bool IsWater = pow2(WaterDepthMin) < len2(Pos1.Player);
+            #ifdef VOXY
+                float WaterDepthMin = length(Pos.View);
+                bool IsWater = Mat.Id == MATERIAL_WATER;
+            #else
+                float WaterDepthMin = uintBitsToFloat(texture(water_depth_minSampler, texcoord).r);
+                bool IsWater = pow2(WaterDepthMin) < len2(Pos1.Player);
+            #endif
             if(IsWater) {
                 DistToWater = WaterDepthMin - 0.1;
                 if(isEyeInWater != 1) {
