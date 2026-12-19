@@ -73,7 +73,7 @@ vec2 change_dir(vec3 Coords, vec3 WorldNormal) {
 
 MaterialProperties shader_snow(MaterialProperties Mat, Positions Pos, mat3 TBN, float Ao, bool IsDH) {
     if(snowStrength < 0.01) return Mat;
-    if(Mat.Id >= MATERIAL_SSS_WEAK && Mat.Id <= MATERIAL_TALL_PLANT_UPPER) return Mat;
+    if(Mat.Id >= MATERIAL_SSS_WEAK && Mat.Id <= MATERIAL_TALL_PLANT_UPPER || Mat.Id > MATERIAL_FLOODFILL_PASSTHROUGH) return Mat;
 
     // We need player feet pos here
     mat4 m = IsDH ? vxModelViewInv : gbufferModelViewInverse;

@@ -157,10 +157,6 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
         if(TotalTransmittance <= 1e-3) break;
     }
 
-    // if(totalSteps > 32) {
-    //     return vec4(100, 0, 0, 1);
-    // }
-
     vec4 Final = vec4(TotalScattering, TotalTransmittance);
     return Final;
 }
@@ -262,7 +258,6 @@ vec4 get_clouds(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT, vec3 Came
     } else {
         DistToCloud = _DistToCloudVol;
     }
-    
 
     float FogFactor = max(0, DistToCloud - 1000) / 10000; 
     FogFactor = exp(-3 * FogFactor);

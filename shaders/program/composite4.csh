@@ -35,7 +35,7 @@ mat2x3 aerial_prespective(vec3 EndPos, vec3 PlayerPosN, const int STEP_COUNT, ve
     // Fog gets strong at morning
     float DaytimeFactor = worldTime > 12000 ? smoothstep(20000, 24000, worldTime) : 1 - smoothstep(0, 2000, worldTime);
     DaytimeFactor = max(DaytimeFactor, 0.33);
-    float DensityConstant = DaytimeFactor * StepSize * 2500;
+    float DensityConstant = DaytimeFactor * StepSize * 250;
 
     float ShadowFallback = get_vl_shadowing(ScreenPos, sLightPosN, Dither, IsDH, true);
 
@@ -44,7 +44,7 @@ mat2x3 aerial_prespective(vec3 EndPos, vec3 PlayerPosN, const int STEP_COUNT, ve
         vec3 WorldPosC = PlayerPosC + cameraPosition;
 
         float Len = length(EarthPosC);
-        vec3 OpticalDepth = all_densities(Len) * StepSize * VL_OVERWORLD_STRENGTH;
+        vec3 OpticalDepth = all_densities(Len) * StepSize;
 
         // Smoke-like ground fog
         vec3 SampleCoord = vec3(WorldPosC) / 64 / 6;
@@ -58,6 +58,8 @@ mat2x3 aerial_prespective(vec3 EndPos, vec3 PlayerPosN, const int STEP_COUNT, ve
         Density *= DensityConstant;
         Density *= 1 - smoothstep(farLod + 16, farLod + 32, length(PlayerPosC));
         OpticalDepth.y += Density;
+
+        OpticalDepth *= VL_OVERWORLD_STRENGTH;
         
         vec3 RayScattering = BETA_R * OpticalDepth.x;
         vec3 MieScattering = BETA_M * OpticalDepth.y;
