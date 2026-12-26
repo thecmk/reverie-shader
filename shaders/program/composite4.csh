@@ -21,16 +21,17 @@ mat2x3 aerial_prespective(vec3 EndPos, vec3 PlayerPosN, const int STEP_COUNT, ve
     float StepCount = adaptive_samples(STEP_COUNT, PlayerPosN.y);
 
     vec3 Step = (EndPos - StartPos) / StepCount;
-    float StepSize = length(Step);
     vec3 TotalTransmittance = vec3(1);
     vec3 TotalScattering = vec3(0);
     float Dither = blue_noise(FragPos, true).r;
     vec3 PlayerPosC = StartPos + Step * Dither;
+    float StepSize = length(Step);
 
     float VdotL = dot(PLAYER_LIGHT_VEC, PlayerPosN);
 
     float RayPhase = rayleigh_phase(VdotL);
     float MiePhase = cs_phase(VdotL, anisotropy);
+
 
     // Fog gets strong at morning
     float DaytimeFactor = worldTime > 12000 ? smoothstep(20000, 24000, worldTime) : 1 - smoothstep(0, 2000, worldTime);

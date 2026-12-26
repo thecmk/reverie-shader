@@ -32,9 +32,9 @@ vec3 sample_shadow(vec3 SampleCoords, out float IsWater, const bool DoColoredSha
         float Depth = texture(shadowtex0HW, SampleCoords).x;
         if (Depth < 1) {
             vec4 ShadowCol = texture(shadowcolor0, SampleCoords.xy);
+            IsWater = texture(shadowcolor2, SampleCoords.xy).r * step(Depth, 0.0001);
 
             ShadowCol.rgb = mix(vec3(1), ShadowCol.rgb, ShadowCol.a * (1 - Depth));
-            IsWater = texture(shadowcolor2, SampleCoords.xy).r * step(Depth, 0.0001);
             return ShadowCol.rgb * Depth1;
         }
         return vec3(Depth1);

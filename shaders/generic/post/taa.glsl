@@ -231,27 +231,28 @@ vec4 temporal_upscale_vl(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 Player
 vec4 temporal_denoise_gi(vec4 Color, vec3 ScreenPos, vec2 FragCoord, bool IsDH, out vec4 PixelAgeBuf) {
     vec2 PrevCoord = toPrevScreenPos(ScreenPos.xy, ScreenPos.z, IsDH, true).xy;
 
-    float DepthPrev = texture(colortex8, PrevCoord).r;
-    bool IsDH2 = false;
-    #ifdef DISTANT_HORIZONS
-        IsDH2 = DepthPrev < 0;
-        DepthPrev = abs(DepthPrev);
-    #endif
-
-    float DepthQuantized = l_depth(quantize_15bit(ScreenPos.z), IsDH);
     if(clamp(PrevCoord, 0, 1) != PrevCoord) {
         PixelAgeBuf.y = 1 / 255.0;
         return Color;
     }
 
     vec4 PrevColor = texture(colortex13, PrevCoord);
+    float DepthPrev = texture(colortex8, PrevCoord).r;
+    float PixelAgeRaw = texture(colortex14, PrevCoord).y;
 
+    float DepthQuantized = l_depth(quantize_15bit(ScreenPos.z), IsDH);
+    
     vec4 ClippingMaxColor;
     vec4 ClampedColor = neighbourhoodClipping(colortex3, Color, PrevColor, ClippingMaxColor, ivec2(FragCoord * INDIRECT_RES_SCALE));
 
-    float PixelAgeRaw = texture(colortex14, PrevCoord).y;
-    float PixelAge = min(255, PixelAgeRaw * 255);
 
+    bool IsDH2 = false;
+    #ifdef DISTANT_HORIZONS
+        IsDH2 = DepthPrev < 0;
+        DepthPrev = abs(DepthPrev);
+    #endif
+
+    float PixelAge = min(255, PixelAgeRaw * 255);
     PixelAge *= max(0, 1 - abs(l_depth(DepthPrev, IsDH2) - DepthQuantized));
 
     PixelAge += 1;

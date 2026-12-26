@@ -37,7 +37,6 @@ void main() {
 
     PixelAge.xzw = texture(colortex14, texcoord).xzw;
 
-    float Dither = dither(gl_FragCoord.xy, true);
 
     vec3 SkyColor = get_sky(Pos.ViewN, true, Pos.PlayerN.y); 
     if (Depth >= 1) {
@@ -47,6 +46,7 @@ void main() {
                 #ifndef DIMENSION_NETHER
                     Color.rgb += get_stars(Pos.PlayerN);
                     Color.rgb += get_milky_way(Pos.PlayerN);
+                    float Dither = dither(gl_FragCoord.xy, true);
                     #ifdef AURORA
                         Color.rgb += get_aurora(Pos.PlayerN, Dither);
                     #endif

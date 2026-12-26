@@ -92,7 +92,6 @@ vec3 sample_normal(vec2 FragCoord) {
 
 vec4 gi_bilateral_upscale(vec2 FragCoord, vec3 CurrentNormal, float CurrentDepth, out vec3 BentNormal, bool IsDH) {
     FragCoord = floor(FragCoord);
-    // return texelFetch(colortex13, ivec2(FragCoord * INDIRECT_RES_SCALE), 0);
     vec2 PrevCoord = ((floor(FragCoord * INDIRECT_RES_SCALE) + 0.25) / INDIRECT_RES_SCALE);
     CurrentNormal = view_player(CurrentNormal, IsDH);
     CurrentDepth = l_depth(CurrentDepth, IsDH);
@@ -101,20 +100,22 @@ vec4 gi_bilateral_upscale(vec2 FragCoord, vec3 CurrentNormal, float CurrentDepth
     vec4 GI = vec4(0); BentNormal = vec3(0);
     for(int i = -1; i <= 1; i++) {
         for(int j = -1; j <= 1; j++) {
-            vec2 PrevCoordOffset = PrevCoord + vec2(i, j) / INDIRECT_RES_SCALE;
+            vec4 GISample = texelFetch(colortex3, ivec2(FragCoord * INDIRECT_RES_SCALE + vec2(i, j)), 0);
+            vec2 BentNormalSample = texelFetch(colortex5, ivec2(FragCoord * INDIRECT_RES_SCALE + vec2(i, j)), 0).zw;
 
+            vec2 PrevCoordOffset = PrevCoord + vec2(i, j) / INDIRECT_RES_SCALE;
             float PrevDepth = get_depth(PrevCoordOffset * resolutionInv, IsDH);
+            vec3 PrevNormal = sample_normal(PrevCoordOffset);
+
             PrevDepth = l_depth(PrevDepth, IsDH);
             float Weight = pow4(clamp(2 - abs(CurrentDepth - PrevDepth), 0, 1));
-            
-            vec3 PrevNormal = sample_normal(PrevCoordOffset);
             Weight *= pow4(max(0,dot(PrevNormal, CurrentNormal)));
 
             Weight *= max(0, 1 - distance(PrevCoordOffset, FragCoord) * INDIRECT_RES_SCALE * 0.66); // Reduce pixelation
 
-            GI += texelFetch(colortex3, ivec2(FragCoord * INDIRECT_RES_SCALE + vec2(i, j)), 0) * Weight;
-            BentNormal += decodeUnitVector(texelFetch(colortex5, ivec2(FragCoord * INDIRECT_RES_SCALE + vec2(i, j)), 0).zw * 2 - 1) * Weight;
             TotalWeight += Weight;
+            BentNormal += decodeUnitVector(BentNormalSample * 2 - 1) * Weight;
+            GI += GISample * Weight;
         }
     }
     if(TotalWeight < 0.00001) return vec4(0,0,0,0);
