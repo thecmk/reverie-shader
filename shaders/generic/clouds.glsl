@@ -99,9 +99,9 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
 
     int totalSteps = 0;
 
-    int MissCount = 0;
+    int MissCount = 1;
     int StepInterval = 4; // Use a cheap trace when we hit nothing, then switch to a more expensive trace after we hit something.
-    for (int i = 0; i < StepCount; i += StepInterval, totalSteps++) {
+    for (int i = StepInterval; i <= StepCount; i += StepInterval, totalSteps++) {
         vec3 PlayerPosC = StartPos + (Dither.x + i) * Step;
         vec3 WorldPosC = PlayerPosC + CameraPos;
 
@@ -127,7 +127,9 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
             continue;
         }
 
-        if(DistToCloud >= 1e6) DistToCloud = length(PlayerPosC);
+        if(DistToCloud >= 1e8) {
+            DistToCloud = length(PlayerPosC);
+        }
 
         Density *= DENSITY;
 
@@ -155,6 +157,10 @@ vec4 get_clouds_volumetric(vec3 PlayerPos, vec3 PlayerPosN, const int STEP_COUNT
         TotalTransmittance *= Transmittance;
 
         if(TotalTransmittance <= 1e-3) break;
+    }
+
+    if(StartPos == vec3(0) && DistToCloud < 32) { // If the player is inside a cloud
+        DistToCloud = 0;
     }
 
     vec4 Final = vec4(TotalScattering, TotalTransmittance);

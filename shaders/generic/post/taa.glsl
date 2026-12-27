@@ -117,7 +117,7 @@ vec3 T2x(vec3 Color, ivec2 FragCoord, vec2 Texcoord) {
 vec4 temporal_upscale_clouds(vec3 ScreenPos, bool IsDH, ivec2 FragCoord, vec3 PlayerPos, vec3 ViewPosN, sampler2D Sampler, out float DistToCloudCurrent) {
     const int VOLUMETRICS_RES_INV = int(1 / VOLUMETRICS_RES);
     DistToCloudCurrent = texelFetch(image1Sampler, ivec2(FragCoord * VOLUMETRICS_RES), 0).r * farLod * 4;
-    float DepthToCloud = view_screen(ViewPosN * DistToCloudCurrent, IsDH, false).z;
+    float DepthToCloud = view_screen(ViewPosN * (DistToCloudCurrent < 1 ? length(PlayerPos) * 0.99 : DistToCloudCurrent), IsDH, false).z;
     DepthToCloud = min(1, DepthToCloud); // It can sometimes go over 1 with DH (maybe float imprecision?)
 
     // Prevent clouds from clipping in front of objects
